@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2c211b">
+  <meta name="description" content="Kopi Kenangan admin panel for managing the dashboard, orders, menu, and inventory.">
+  <title>Admin Panel — Kopi Kenangan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css?v=20261103-admin-smart-bundle-v8">
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <a class="brand" href="index.php" aria-label="Kopi Kenangan">
+        <span class="brand-mark"><img src="kopken.webp" alt=""></span>
+        <span class="brand-name">KOPI<span>KENANGAN</span></span>
+      </a>
+      <span class="sidebar-caption">MAIN MENU</span>
+      <nav class="admin-nav" aria-label="Admin navigation">
+        <a class="nav-link active" href="#overview" data-page="overview" aria-label="Dashboard" title="Dashboard"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span><span class="nav-label">Dashboard</span></a>
+        <a class="nav-link" href="#orders" data-page="orders" aria-label="Order list" title="Orders"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M8 12h8M8 16h8"/></svg></span><span class="nav-label">Orders</span><span class="nav-count" id="sidebar-order-count">0</span></a>
+        <a class="nav-link" href="#products" data-page="products" aria-label="Menu list" title="Menu"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8a3 3 0 0 1 6 0M19 11h1a2 2 0 0 1 0 4h-1"/></svg></span><span class="nav-label">Menu</span></a>
+        <a class="nav-link" href="#stock" data-page="stock" aria-label="Menu inventory" title="Inventory"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 7 9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10M7.5 5l9 4"/></svg></span><span class="nav-label">Inventory</span></a>
+        <a class="nav-link" href="#outlets" data-page="outlets" aria-label="Outlets" title="Outlets"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10h18l-2-6H5l-2 6ZM5 10v10h14V10M9 20v-6h6v6"/></svg></span><span class="nav-label">Outlets</span></a>
+        <a class="nav-link" href="#kitchen" data-page="kitchen" aria-label="Kitchen display" title="Kitchen"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4v7a4 4 0 0 0 8 0V4M8 4v7M4 8h8M16 4v16M16 4c3 2 4 5 4 8h-4"/></svg></span><span class="nav-label">Kitchen</span></a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="sidebar-coffee" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M20 22c-4-5 4-7 0-12m12 12c-4-5 4-7 0-12m12 12c-4-5 4-7 0-12M13 28h34l-3 25H16l-3-25Zm34 5h4a7 7 0 0 1 0 14h-6"/></svg></div>
+        <strong>Make someone's day.</strong>
+        <p>Manage customer stories and orders in one place.</p>
+        <a class="sidebar-store-link" href="index.php">View store <svg class="icon icon-small" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+        <button class="sidebar-logout" id="logout-button" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg> Sign out</button>
+      </div>
+      <span class="sidebar-footer">KOPI KENANGAN · 2026</span>
+    </aside>
+
+    <main class="admin-main">
+      <header class="topbar">
+        <label class="global-search">
+          <span aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></span>
+          <input id="admin-search" type="search" placeholder="Search data..." aria-label="Search data on this page">
+          <kbd>Ctrl K</kbd>
+        </label>
+        <div class="topbar-right">
+          <span class="today-label" id="today-label"></span>
+          <span class="admin-avatar" aria-hidden="true">K</span>
+          <span class="admin-identity"><strong>Admin</strong><small>Store manager</small></span>
+          <a class="store-link" href="index.php" aria-label="Open store" title="Open store"><svg class="icon icon-small" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+        </div>
+      </header>
+
+      <div class="admin-content">
+    <section class="login-panel" id="login-panel" aria-labelledby="login-title">
+      <div class="login-brand" aria-label="Kopi Kenangan admin panel">
+        <span class="brand-mark"><img src="kopken.webp" alt=""></span>
+        <span class="brand-name">KOPI<span>KENANGAN</span></span>
+      </div>
+      <span class="eyebrow">YOUR MANAGEMENT WORKSPACE</span>
+      <h1 id="login-title">Welcome back.</h1>
+      <p>Sign in with your admin account to manage orders, menu, inventory, and outlets.</p>
+      <form id="admin-login-form">
+        <label>Email admin<input name="email" type="email" autocomplete="username" required maxlength="190" placeholder="admin@email.com"></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="1024" placeholder="Admin password"></label>
+        <p class="form-message" id="login-message" role="status" aria-live="polite"></p>
+        <button class="button button-dark" type="submit">Sign in to admin <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </form>
+      <div class="login-security"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>Restricted to registered admin accounts</span></div>
+    </section>
+
+    <section class="dashboard" id="dashboard" hidden>
+      <p class="dashboard-message" id="dashboard-message" role="status" aria-live="polite"></p>
+      <div class="admin-page dashboard-content" id="page-overview" data-page-view="overview">
+        <section class="welcome-banner">
+          <div class="welcome-copy">
+            <span class="eyebrow">GOOD TO SEE YOU AGAIN</span>
+            <h1>Store overview</h1>
+            <p>Here is what is happening at Kopi Kenangan today.</p>
+          </div>
+          <div class="dashboard-actions">
+            <span class="session-label"><span class="live-dot"></span> Store active</span>
+            <button class="button button-refresh" id="refresh-button" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.5-3"/></svg> Refresh data</button>
+          </div>
+          <div class="banner-art" aria-hidden="true"><span class="banner-ring"></span><span class="banner-bean">K</span></div>
+        </section>
+        <div class="stats-grid" aria-label="Store overview">
+          <article class="stat-card stat-orders">
+            <div class="stat-top"><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7M15 6h5v5"/></svg></span><span class="stat-period">7 days</span></div>
+            <span class="stat-label">Total orders</span><strong id="stat-orders">0</strong><small>Orders placed this week</small>
+          </article>
+          <article class="stat-card stat-pending">
+            <div class="stat-top"><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="stat-period">Recent</span></div>
+            <span class="stat-label">Awaiting payment</span><strong id="stat-pending">0</strong><small>Of the last 100 orders</small>
+          </article>
+          <article class="stat-card stat-revenue">
+            <div class="stat-top"><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/></svg></span><span class="stat-period">7 days</span></div>
+            <span class="stat-label">Paid revenue</span><strong id="stat-revenue">Rp0</strong><small>Successful transactions this week</small>
+          </article>
+          <article class="stat-card stat-products">
+            <div class="stat-top"><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 9h12l-1 11H6L5 9Z"/><path d="M17 11h1a3 3 0 0 1 0 6h-2M9 6c-2-2 2-2 0-4m5 4c-2-2 2-2 0-4"/></svg></span><span class="stat-period">Catalog</span></div>
+            <span class="stat-label">Active menu items</span><strong id="stat-products">0</strong><small>Menu available for customers</small>
+          </article>
+        </div>
+
+        <section class="analytics-grid" aria-label="Store analytics for seven days">
+          <article class="chart-card">
+            <div class="chart-heading">
+              <div><span class="eyebrow">STORE PERFORMANCE</span><h2 id="chart-title">Orders received</h2><p id="chart-description">Number of orders placed each day.</p></div>
+              <div class="chart-switcher" role="group" aria-label="Choose chart data">
+                <button class="chart-switch active" id="chart-orders-toggle" type="button" aria-pressed="true">Orders</button>
+                <button class="chart-switch" id="chart-revenue-toggle" type="button" aria-pressed="false">Revenue</button>
+              </div>
+            </div>
+            <div class="chart-meta"><span class="chart-legend"><span class="legend-dot orders-dot" id="chart-legend-dot"></span><span id="chart-legend-label">Orders</span></span><span class="chart-period">Last 7 days</span></div>
+            <div class="chart-viewport"><svg class="chart-svg" id="performance-chart" role="img" aria-label="Order count chart for the last seven days"></svg></div>
+          </article>
+          <aside class="insight-card">
+            <div class="insight-top"><span class="insight-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17h4v4H3zM10 11h4v10h-4zM17 4h4v17h-4z"/></svg></span><span class="chart-period">THIS WEEK</span></div>
+            <span class="eyebrow">SALES SUMMARY</span>
+            <h2>Revenue collected</h2>
+            <strong class="insight-revenue" id="insight-revenue">Rp0</strong>
+            <p>Total successfully paid transactions in the last 7 days.</p>
+            <div class="insight-divider"></div>
+            <div class="insight-row"><span>Orders this week</span><strong id="insight-orders">0</strong></div>
+            <div class="insight-row"><span>Awaiting payment</span><strong id="insight-pending">0</strong></div>
+            <div class="insight-note"><span class="live-dot"></span> Data refreshes when the panel reloads</div>
+          </aside>
+        </section>
+
+      </div>
+
+      <section class="admin-page dashboard-content" id="page-orders" data-page-view="orders" hidden>
+        <section class="page-heading">
+          <div><span class="eyebrow">STORE TRANSACTIONS</span><h1>Orders</h1><p>Update order status as payment and fulfillment progress.</p></div>
+          <span class="section-count" id="order-count">0 orders</span>
+        </section>
+        <section class="panel-section" aria-labelledby="orders-title">
+          <div class="section-heading">
+            <div><span class="eyebrow">TRANSACTION HISTORY</span><h2 id="orders-title">Recent orders</h2><p>Transaction history is retained for store records.</p></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Payment</th><th>Total</th><th>Order status</th><th>Actions</th></tr></thead>
+              <tbody id="orders-body"><tr><td colspan="7" class="empty-row">Loading orders...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="admin-page dashboard-content" id="page-products" data-page-view="products" hidden>
+        <section class="page-heading">
+          <div><span class="eyebrow">STORE CATALOG</span><h1>Menu</h1><p>Add, edit, and remove items available in the store.</p></div>
+          <button class="button button-dark" id="add-product-button" type="button">+ Add menu item</button>
+        </section>
+        <section class="panel-section" aria-labelledby="products-title">
+          <div class="section-heading">
+            <div><span class="eyebrow">CATALOG MANAGEMENT</span><h2 id="products-title">Store menu</h2><p>Edit item details; inventory quantities are managed on the Inventory page.</p></div>
+            <span class="section-count" id="product-count">0 items</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Menu item</th><th>Category</th><th>Price (IDR)</th><th>Availability</th><th>Actions</th></tr></thead>
+              <tbody id="products-body"><tr><td colspan="5" class="empty-row">Loading catalog...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="admin-page dashboard-content" id="page-stock" data-page-view="stock" hidden>
+        <section class="page-heading">
+          <div><span class="eyebrow">INVENTORY BY OUTLET</span><h1>Inventory</h1><p>Monitor availability and update stock for each menu item.</p></div>
+          <span class="section-count" id="stock-count">0 items</span>
+        </section>
+        <div class="inventory-summary" id="inventory-summary" aria-label="Inventory summary">
+          <article class="inventory-metric"><span>Total menu items</span><strong id="inventory-menu-total">0</strong><small>Items at selected outlet</small><span class="inventory-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16l-1 13H5L4 7Z"/><path d="M8 7a4 4 0 0 1 8 0"/></svg></span></article>
+          <article class="inventory-metric"><span>Total stock</span><strong id="inventory-unit-total">0</strong><small>Units across active items</small><span class="inventory-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 7 9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg></span></article>
+          <article class="inventory-metric inventory-metric-warning"><span>Needs attention</span><strong id="inventory-low-total">0</strong><small>Active items with 10 units or less</small><span class="inventory-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4m0 3h.01"/></svg></span></article>
+        </div>
+        <label class="outlet-stock-filter"><span>Select outlet</span><select id="stock-outlet-select"></select></label>
+        <section class="panel-section" aria-labelledby="stock-title">
+          <div class="section-heading">
+            <div><span class="eyebrow">INVENTORY MANAGEMENT</span><h2 id="stock-title">Menu inventory</h2><p>Stock changes apply to the selected outlet. Items with zero stock or inactive status cannot be ordered.</p></div>
+          </div>
+          <div class="table-wrap">
+            <table class="stock-table">
+              <thead><tr><th>Menu item</th><th>Category</th><th>Current stock</th><th>Availability</th><th>New stock</th><th>Actions</th></tr></thead>
+              <tbody id="stock-body"><tr><td colspan="6" class="empty-row">Loading inventory...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="admin-page dashboard-content" id="page-outlets" data-page-view="outlets" hidden>
+        <section class="page-heading">
+          <div><span class="eyebrow">STORE NETWORK</span><h1>Outlets</h1><p>Manage outlet information, locations, and operating status.</p></div>
+          <span class="section-count" id="outlet-count">0 outlets</span>
+        </section>
+        <div class="outlet-summary" id="outlet-summary" aria-label="Outlet summary">
+          <article class="outlet-metric"><span class="outlet-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10h18l-2-6H5l-2 6ZM5 10v10h14V10M9 20v-6h6v6"/></svg></span><div><strong id="outlet-active-total">0</strong><small>Active outlets</small></div></article>
+          <article class="outlet-metric"><span class="outlet-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><div><strong id="outlet-physical-total">0</strong><small>Active physical outlets</small></div></article>
+          <article class="outlet-metric"><span class="outlet-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><div><strong id="outlet-online-total">0</strong><small>Online outlets</small></div></article>
+        </div>
+        <section class="panel-section">
+          <div class="section-heading"><div><span class="eyebrow">NEW OUTLET</span><h2>Register an outlet</h2><p>Use accurate coordinates for physical locations. Online outlets do not require coordinates.</p></div></div>
+          <form id="outlet-create-form" class="outlet-form">
+            <label>Outlet name<input name="name" required maxlength="120" placeholder="Example: Kopi Kenangan Online Outlet"></label>
+            <label>Address / description<input name="address" required maxlength="500" placeholder="Example: Online operations - physical outlet address not set"></label>
+            <label>Latitude (optional)<input name="latitude" type="number" min="-90" max="90" step="any" placeholder="Leave blank for online outlets"></label>
+            <label>Longitude (optional)<input name="longitude" type="number" min="-180" max="180" step="any" placeholder="Leave blank for online outlets"></label>
+            <label>Outlet phone<input name="phone" type="tel" maxlength="20"></label>
+            <button class="button button-dark" type="submit">Add outlet</button>
+          </form>
+        </section>
+        <section class="panel-section">
+          <div class="section-heading"><div><span class="eyebrow">REGISTERED LOCATIONS</span><h2>Manage outlets</h2><p>Outlets with order history can only be deactivated.</p></div></div>
+          <div class="table-wrap">
+            <table class="outlet-table">
+              <thead><tr><th>Name & address</th><th>Coordinates</th><th>Phone</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="outlets-body"><tr><td colspan="5" class="empty-row">Loading outlets...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="admin-page dashboard-content" id="page-kitchen" data-page-view="kitchen" hidden>
+        <section class="page-heading">
+          <div><span class="eyebrow">INCOMING CUSTOMER ORDERS</span><h1>Kitchen display</h1><p>Paid orders waiting to be prepared at each outlet.</p></div>
+          <div class="kitchen-heading-actions"><span class="kitchen-queue-count" id="kitchen-queue-count">0 orders</span><button class="button button-light" id="refresh-kitchen-button" type="button">Refresh queue</button></div>
+        </section>
+        <div class="kitchen-summary" id="kitchen-summary" aria-label="Kitchen queue summary">
+          <article class="kitchen-metric"><span class="kitchen-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4v7a4 4 0 0 0 8 0V4M8 4v7M4 8h8M16 4v16M16 4c3 2 4 5 4 8h-4"/></svg></span><div><strong id="kitchen-preparing-total">0</strong><small>Being prepared</small></div></article>
+          <article class="kitchen-metric"><span class="kitchen-metric-icon kitchen-metric-ready" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><div><strong id="kitchen-ready-total">0</strong><small>Ready for pickup / delivery</small></div></article>
+        </div>
+        <label class="outlet-stock-filter"><span>Show queue</span><select id="kitchen-outlet-select"></select></label>
+        <section class="panel-section">
+          <div class="table-wrap">
+            <table class="kitchen-table">
+              <thead><tr><th>Order received</th><th>Items to prepare</th><th>Outlet</th><th>Method</th><th>Kitchen status</th><th>Actions</th></tr></thead>
+              <tbody id="kitchen-orders-body"><tr><td colspan="6" class="empty-row">Loading queue...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </section>
+      </div>
+    </main>
+  </div>
+  <dialog class="product-dialog" id="product-dialog" aria-labelledby="product-dialog-title">
+    <form id="product-form">
+      <div class="dialog-heading"><div><span class="eyebrow">STORE CATALOG</span><h2 id="product-dialog-title">Add menu item</h2></div><button class="dialog-close" id="close-product-dialog" type="button" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+      <input name="id" type="hidden">
+      <div class="product-form-grid">
+        <label>Menu item name<input name="name" type="text" required maxlength="120"></label>
+        <label>Category<input name="category" type="text" required maxlength="40" placeholder="Example: Coffee"></label>
+        <label>Price (IDR)<input name="price" type="number" min="1000" max="500000" step="1" required></label>
+        <label class="form-wide">Description<input name="description" type="text" required maxlength="255"></label>
+        <label class="form-wide">Image URL<input name="image_url" type="url" required maxlength="500" placeholder="https://..."></label>
+        <label>Promotion label (optional)<input name="badge" type="text" maxlength="80"></label>
+        <label>Menu status<select name="is_active"><option value="1">Active</option><option value="0">Inactive</option></select></label>
+      </div>
+      <p class="form-message" id="product-form-message" role="status" aria-live="polite"></p>
+      <div class="dialog-actions"><button class="button button-light" id="cancel-product-dialog" type="button">Cancel</button><button class="button button-dark" type="submit">Save menu item</button></div>
+    </form>
+  </dialog>
+  <script src="admin.js?v=20261103-admin-english-v9"></script>
+</body>
+</html>
