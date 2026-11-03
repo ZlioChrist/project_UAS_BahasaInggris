@@ -27,7 +27,7 @@ $pageDescriptions = [
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261103-smart-bundle-v1">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261103-smart-bundle-v1">
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -56,7 +56,7 @@ $pageDescriptions = [
   </svg>
   <header class="site-header">
     <a class="brand" href="index.php" aria-label="Kopi Kenangan, home">
-      <span class="brand-mark"><img src="kopken.webp" alt=""></span>
+      <span class="brand-mark"><img src="assets/img/kopken.webp" alt=""></span>
       <span class="brand-name">KOPI<span>KENANGAN</span></span>
     </a>
     <button class="mobile-menu-toggle icon-only" id="mobile-menu-toggle" aria-label="Open navigation menu" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#icon-menu"></use></svg></button>
@@ -322,7 +322,7 @@ $pageDescriptions = [
   <footer class="site-footer">
     <div class="footer-main">
       <div class="footer-brand">
-        <a class="brand brand-light" href="index.php" aria-label="Kopi Kenangan, home"><span class="brand-mark"><img src="kopken.webp" alt=""></span><span class="brand-name">KOPI<span>KENANGAN</span></span></a>
+        <a class="brand brand-light" href="index.php" aria-label="Kopi Kenangan, home"><span class="brand-mark"><img src="assets/img/kopken.webp" alt=""></span><span class="brand-name">KOPI<span>KENANGAN</span></span></a>
         <p>A good friend for life's little stories.<br>Made with heart in Indonesia.</p>
       </div>
       <div class="footer-links"><strong>Explore</strong><a href="menu.php">Our menu</a><a href="story.php">Our story</a><a href="promo.php">Offers</a></div>
@@ -376,7 +376,7 @@ $pageDescriptions = [
   <div class="modal-backdrop auth-backdrop" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" aria-hidden="true">
     <section class="auth-modal">
       <button class="icon-button auth-close" id="close-auth" aria-label="Close sign-in"><svg class="icon"><use href="#icon-close"></use></svg></button>
-      <a class="auth-logo" href="index.php" aria-label="Kopi Kenangan"><img src="kopken.webp" alt=""></a>
+      <a class="auth-logo" href="index.php" aria-label="Kopi Kenangan"><img src="assets/img/kopken.webp" alt=""></a>
       <span class="eyebrow">WELCOME TO OUR TABLE</span>
       <h2 id="auth-title">One account, many <em>memories.</em></h2>
       <p class="auth-intro">Sign in or create an account to save your cart and continue your order.</p>
@@ -456,6 +456,6 @@ $pageDescriptions = [
     </section>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js?v=20261103-english-ai-v2"></script>
+  <script src="assets/js/app.js?v=20261103-featured-page-guard-v3"></script>
 </body>
 </html>

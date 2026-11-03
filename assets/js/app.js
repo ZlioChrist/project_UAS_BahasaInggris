@@ -517,7 +517,7 @@ async function initializeStore() {
   try {
     const result = await apiRequest("bootstrap");
     if (!Array.isArray(result.products) || result.products.length === 0) {
-      throw new Error("The catalog is unavailable. Import schema.sql into the database.");
+      throw new Error("The catalog is unavailable. Import database/sql/schema.sql into the database.");
     }
     products = result.products.map((product) => ({
       ...product,
@@ -681,7 +681,7 @@ function renderFeaturedCups() {
 }
 
 function updateFeaturedProduct() {
-  if (!featuredProduct) return;
+  if (!featuredProduct || !document.getElementById("featured-name")) return;
   const description = featuredProduct.description;
   document.getElementById("featured-name").textContent = featuredProduct.name;
   document.getElementById("featured-description").textContent = description;
@@ -1175,7 +1175,7 @@ document.getElementById("checkout-form").addEventListener("submit", async (event
     return;
   }
   if (!apiAvailable) {
-    showToast("The store server is not ready. Start XAMPP and import schema.sql.");
+    showToast("The store server is not ready. Start XAMPP and import database/sql/schema.sql.");
     return;
   }
   const formData = new FormData(form);

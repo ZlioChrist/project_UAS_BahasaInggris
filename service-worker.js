@@ -7,8 +7,8 @@ self.addEventListener("push", (event) => {
   }
   event.waitUntil(self.registration.showNotification(payload.title || "Kopi Kenangan", {
     body: payload.body || "Ada pembaruan tentang pesananmu.",
-    icon: "kopken.webp",
-    badge: "kopken.webp",
+    icon: "assets/img/kopken.webp",
+    badge: "assets/img/kopken.webp",
     data: { url: payload.url || "tracking.php" }
   }));
 });
