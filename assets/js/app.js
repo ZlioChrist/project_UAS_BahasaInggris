@@ -2,7 +2,7 @@ let products = [];
 let outlets = [];
 let aggregateProductStock = new Map();
 let outletCatalogRequest = 0;
-const formatRupiah = (amount) => new Intl.NumberFormat("en-US", {
+const formatRupiah = (amount) => new Intl.NumberFormat("id-ID", {
   style: "currency",
   currency: "IDR",
   maximumFractionDigits: 0
@@ -18,10 +18,18 @@ const emptyState = document.getElementById("empty-state");
 const cartDrawer = document.getElementById("cart-drawer");
 const drawerBackdrop = document.getElementById("drawer-backdrop");
 const checkoutModal = document.getElementById("checkout-modal");
+const checkoutCustomerNote = document.getElementById("checkout-customer-note");
+const checkoutNoteCount = document.getElementById("checkout-note-count");
 const confirmationModal = document.getElementById("order-confirmation");
 const toast = document.getElementById("toast");
 const assistantPanel = document.getElementById("assistant-panel");
+const assistantHistoryToggle = document.getElementById("assistant-history-toggle");
+const assistantHistorySection = document.getElementById("assistant-history");
+const assistantHistoryList = document.getElementById("assistant-history-list");
+const assistantClearHistory = document.getElementById("assistant-clear-history");
 const smartBundleCard = document.getElementById("smart-bundle");
+const assistantPersonalizationToggle = document.getElementById("assistant-personalization-toggle");
+const assistantPersonalizationNote = document.getElementById("assistant-personalization-note");
 let activeCategory = "All";
 let cart = {};
 let productOptions = {};
@@ -37,6 +45,12 @@ let pendingAddQuantity = 1;
 let voiceEnabled = true;
 let assistantBusy = false;
 let assistantConversation = [];
+let assistantThreads = [];
+let activeAssistantThreadId = null;
+let assistantHistoryStorageKey = "kenangan-kopi-ai-history-v1-guest";
+let menuActivityStorageKey = "kenangan-kopi-menu-activity-v1-guest";
+let assistantHistoryStorageWarningShown = false;
+let assistantHistoryStorageUsable = true;
 let otpLoginPending = false;
 let registerOtpPending = false;
 let otpConfigured = false;
@@ -257,9 +271,36 @@ function escapeHtml(value) {
   })[character]);
 }
 
+function updateAssistantPersonalizationControl() {
+  const enabled = Boolean(currentCustomer?.ai_personalization_enabled);
+  assistantPersonalizationToggle.checked = enabled;
+  assistantPersonalizationToggle.disabled = !currentCustomer;
+  assistantPersonalizationNote.textContent = !currentCustomer
+    ? "Your messages help guide this chat. Sign in to also use recent orders and menu choices for suggestions."
+    : enabled
+      ? "Recent orders and menu choices help tailor suggestions. Turn this off anytime."
+      : "Your messages help guide this chat. Turn on to also use recent orders and menu choices for suggestions.";
+}
+
 function setCustomer(customer) {
   smartBundleRequest += 1;
   currentCustomer = customer;
+  menuActivityStorageKey = menuActivityKey(customer);
+  const accountAvatarImage = document.getElementById("account-avatar-image");
+  const accountAvatarFallback = document.getElementById("account-avatar-fallback");
+  accountAvatarImage.onerror = () => {
+    accountAvatarImage.hidden = true;
+    accountAvatarFallback.hidden = false;
+  };
+  if (customer?.profile_image_url) {
+    accountAvatarFallback.hidden = true;
+    accountAvatarImage.hidden = false;
+    accountAvatarImage.src = customer.profile_image_url;
+  } else {
+    accountAvatarImage.hidden = true;
+    accountAvatarImage.removeAttribute("src");
+    accountAvatarFallback.hidden = false;
+  }
   cart = customer ? loadCart(customer.id) : {};
   productOptions = customer ? loadProductOptions(customer.id) : {};
   activeSmartBundle = null;
@@ -296,11 +337,59 @@ function setCustomer(customer) {
     const selectedOutletId = checkoutForm.elements.outlet_id.value;
     checkoutForm.reset();
     checkoutForm.elements.outlet_id.value = selectedOutletId;
+    updateCheckoutNoteCount();
     document.getElementById("checkout-account-note").textContent =
       "Sign in to continue checkout.";
   }
+  updateAssistantPersonalizationControl();
+  loadAssistantHistory(customer);
   renderCart();
 }
+
+function menuActivityKey(customer) {
+  return `kenangan-kopi-menu-activity-v1-${customer ? `customer-${customer.id}` : "guest"}`;
+}
+
+function recordMenuActivity(productId) {
+  if (!currentCustomer?.ai_personalization_enabled || typeof productId !== "string") return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(menuActivityStorageKey) || "{}");
+    const activity = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    const count = Number(activity[productId]);
+    activity[productId] = Math.min(50, (Number.isInteger(count) && count > 0 ? count : 0) + 1);
+    const ranked = Object.entries(activity)
+      .filter(([, value]) => Number.isInteger(value) && value > 0)
+      .sort((left, right) => right[1] - left[1])
+      .slice(0, 12);
+    localStorage.setItem(menuActivityStorageKey, JSON.stringify(Object.fromEntries(ranked)));
+  } catch (error) {
+    console.warn("Menu activity could not be saved in this browser.", error);
+  }
+}
+
+function getMenuActivityForSuggestions() {
+  if (!currentCustomer?.ai_personalization_enabled) return {};
+  try {
+    const saved = JSON.parse(localStorage.getItem(menuActivityStorageKey) || "{}");
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
+    return Object.fromEntries(
+      Object.entries(saved)
+        .filter(([id, count]) => products.some((product) => product.id === id) &&
+          Number.isInteger(count) && count > 0 && count <= 50)
+        .sort((left, right) => right[1] - left[1])
+        .slice(0, 8)
+    );
+  } catch (error) {
+    console.warn("Menu activity could not be read in this browser.", error);
+    return {};
+  }
+}
+
+function updateCheckoutNoteCount() {
+  checkoutNoteCount.textContent = `${checkoutCustomerNote.value.length}/500`;
+}
+
+checkoutCustomerNote.addEventListener("input", updateCheckoutNoteCount);
 
 function openAuth(pendingProductId = null, defaultTab = "login") {
   pendingAddProductId = pendingProductId;
@@ -419,6 +508,52 @@ async function apiRequest(action, data = null) {
   return result;
 }
 
+async function configureGoogleSignIn(clientId) {
+  if (!clientId) return;
+  const area = document.getElementById("google-signin-area");
+  const errorElement = document.getElementById("google-signin-error");
+  area.hidden = false;
+  try {
+    if (!window.google?.accounts?.id) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.defer = true;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error("Google sign-in could not be loaded. Please try again later."));
+        document.head.append(script);
+      });
+    }
+    window.google.accounts.id.initialize({
+      client_id: clientId,
+      callback: async ({ credential }) => {
+        if (typeof credential !== "string" || credential === "") {
+          errorElement.textContent = "Google sign-in could not be verified. Please try again.";
+          return;
+        }
+        area.setAttribute("aria-busy", "true");
+        errorElement.textContent = "";
+        try {
+          const result = await apiRequest("google_login", { credential });
+          csrfToken = result.csrf;
+          afterAuthentication(result.customer, result.message);
+        } catch (error) {
+          errorElement.textContent = error.message;
+        } finally {
+          area.removeAttribute("aria-busy");
+        }
+      }
+    });
+    window.google.accounts.id.renderButton(
+      document.getElementById("google-signin-button"),
+      { theme: "outline", size: "large", shape: "rectangular", text: "continue_with", width: Math.max(120, Math.min(380, area.clientWidth || 320)) }
+    );
+  } catch (error) {
+    errorElement.textContent = error.message;
+  }
+}
+
 function populateCheckoutOutlets(selectedId = "") {
   const select = checkoutModal.querySelector('[name="outlet_id"]');
   const submitButton = checkoutModal.querySelector('[type="submit"]');
@@ -527,6 +662,7 @@ async function initializeStore() {
     aggregateProductStock = new Map(products.map((product) => [product.id, Number(product.stock)]));
     outlets = Array.isArray(result.outlets) ? result.outlets : [];
     otpConfigured = Boolean(result.otp_configured);
+    void configureGoogleSignIn(result.google_client_id || "");
     document.getElementById("register-submit").textContent = otpConfigured
       ? "Send OTP"
       : "Create account with password";
@@ -554,8 +690,10 @@ async function initializeStore() {
     await refreshSmartBundle();
     document.getElementById("login-otp-toggle").hidden = !result.otp_configured;
     document.getElementById("enable-order-notifications").hidden = !result.push_configured;
-    document.getElementById("assistant-mode-label").textContent =
-      result.assistant_mode === "external" ? "AI barista online" : "AI assistant unavailable";
+    const assistantStatus = document.getElementById("assistant-mode-label");
+    const assistantOnline = result.assistant_mode === "external";
+    assistantStatus.textContent = assistantOnline ? "Here for your coffee moments" : "Chat is unavailable right now";
+    assistantStatus.classList.toggle("assistant-online", assistantOnline);
     const onlinePaymentOption = checkoutModal.querySelector('[name="payment"] option[value="midtrans_snap"]');
     if (onlinePaymentOption) {
       onlinePaymentOption.disabled = !result.midtrans_configured;
@@ -573,7 +711,9 @@ async function initializeStore() {
   } catch (error) {
     status.hidden = false;
     status.textContent = "Could not load the database catalog";
-    document.getElementById("assistant-mode-label").textContent = "Connect to the store to get started";
+    const assistantStatus = document.getElementById("assistant-mode-label");
+    assistantStatus.textContent = "Connect to the store to get started";
+    assistantStatus.classList.remove("assistant-online");
     if (productGrid) {
       renderProducts();
       emptyState.querySelector("h3").textContent = "Menu could not be loaded";
@@ -799,6 +939,7 @@ function renderCart() {
       <span class="cart-line-total">${formatRupiah(product.price * cart[product.id])}</span>
     </article>
   `).join("");
+  renderCheckoutSummary();
   updateCheckoutEstimate();
 }
 
@@ -811,10 +952,6 @@ function smartBundleCartIsValid() {
 function clearAppliedSmartBundle() {
   activeSmartBundle = null;
   checkoutModal.querySelector('[name="bundle_token"]').value = "";
-  const promoInput = checkoutModal.querySelector('[name="promo_code"]');
-  if (promoInput.value === "SMARTBUNDLE") {
-    promoInput.value = "";
-  }
   updateCheckoutEstimate();
 }
 
@@ -846,7 +983,7 @@ async function refreshSmartBundle() {
     ];
     document.getElementById("smart-bundle-items").innerHTML = list.join("");
     document.getElementById("smart-bundle-pairing").textContent =
-      `${result.paired_product.name} is the most frequent pairing, based on ${result.pair_count} orders (${result.pair_percentage}% of orders containing the featured item).`;
+      `${result.paired_product.name} makes a lovely match for your usual order.`;
     document.getElementById("smart-bundle-savings").textContent = `Save ${formatRupiah(result.discount)}`;
     document.getElementById("smart-bundle-timing").textContent = result.offer_reason === "off_peak"
       ? "A special offer from 2:00–4:00 PM"
@@ -854,7 +991,7 @@ async function refreshSmartBundle() {
     smartBundleCard.hidden = false;
   } catch (error) {
     if (requestId === smartBundleRequest) {
-      console.warn("Smart Bundle could not be loaded.", error);
+      console.warn("Bundle offer could not be loaded.", error);
     }
   }
 }
@@ -903,7 +1040,7 @@ function applySmartBundle() {
     requiredItems
   };
   checkoutModal.querySelector('[name="bundle_token"]').value = activeSmartBundle.token;
-  checkoutModal.querySelector('[name="promo_code"]').value = "SMARTBUNDLE";
+  checkoutModal.querySelector('[name="promo_code"]').value = "";
   saveCart();
   saveProductOptions();
   renderCart();
@@ -919,19 +1056,43 @@ function updateCheckoutEstimate() {
   const delivery = checkoutModal.querySelector('[name="delivery"]').value;
   const fee = delivery === "same_day" ? 15000 : delivery === "pickup" ? 0 : 8000;
   const promoCode = checkoutModal.querySelector('[name="promo_code"]').value.trim().toUpperCase();
-  const isSmartBundle = promoCode === "SMARTBUNDLE" && smartBundleCartIsValid();
+  const isSmartBundle = Boolean(activeSmartBundle) && smartBundleCartIsValid();
   const promoMatches = promoCode === "" || promoCode === "KENANGAN15";
   const discount = isSmartBundle
     ? activeSmartBundle.discount
     : currentCustomer?.promo_available !== false && promoMatches && cartTotal() >= 30000
     ? Math.min(15000, cartTotal())
     : 0;
-  document.getElementById("checkout-discount-label").textContent = isSmartBundle ? "Smart Bundle" : "Discount";
+  document.getElementById("checkout-discount-label").textContent = isSmartBundle ? "Bundle deal" : "Discount";
   document.getElementById("checkout-subtotal").textContent = formatRupiah(cartTotal());
   document.getElementById("checkout-shipping").textContent = formatRupiah(fee);
   document.getElementById("checkout-discount").textContent = `−${formatRupiah(discount)}`;
   document.getElementById("checkout-discount-row").hidden = discount === 0;
   document.getElementById("checkout-total").textContent = formatRupiah(cartTotal() + fee - discount);
+}
+
+function renderCheckoutSummary() {
+  const summary = document.getElementById("checkout-summary-items");
+  if (!summary) return;
+  const items = products.filter((product) => cart[product.id]);
+  if (items.length === 0) {
+    summary.innerHTML = '<p class="checkout-summary-empty">Your cart is waiting for something lovely.</p>';
+    return;
+  }
+  summary.innerHTML = items.map((product) => {
+    const quantity = cart[product.id];
+    const options = drinkOptionsText(productOptions[product.id]);
+    return `
+      <article class="checkout-summary-item">
+        <img src="${escapeHtml(product.image)}" alt="">
+        <div class="checkout-summary-item-copy">
+          <strong>${escapeHtml(product.name)}</strong>
+          <small>${quantity} × ${formatRupiah(product.price)}${options ? ` · ${escapeHtml(options)}` : ""}</small>
+        </div>
+        <span>${formatRupiah(product.price * quantity)}</span>
+      </article>
+    `;
+  }).join("");
 }
 
 function showToast(message) {
@@ -1028,6 +1189,7 @@ window.addEventListener("pointercancel", (event) => {
 
 function addFeaturedProduct() {
   if (!featuredProduct) return;
+  recordMenuActivity(featuredProduct.id);
   addProductToCart(featuredProduct.id);
 }
 document.getElementById("featured-add")?.addEventListener("click", addFeaturedProduct);
@@ -1051,6 +1213,7 @@ featuredCups?.addEventListener("click", (event) => {
   }
   const button = event.target.closest("[data-featured-id]");
   if (!button) return;
+  recordMenuActivity(button.dataset.featuredId);
   selectFeaturedProduct(button.dataset.featuredId);
   pauseFeaturedRotationUntil = Date.now() + 7000;
 });
@@ -1098,6 +1261,7 @@ productGrid?.addEventListener("click", (event) => {
   }
   const button = event.target.closest("[data-add]");
   if (!button) return;
+  recordMenuActivity(button.dataset.add);
   addProductToCart(button.dataset.add);
 });
 
@@ -1122,6 +1286,7 @@ document.getElementById("cart-items").addEventListener("change", (event) => {
     [option]: select.value
   });
   saveProductOptions();
+  renderCheckoutSummary();
 });
 
 document.getElementById("open-cart").addEventListener("click", () => {
@@ -1151,13 +1316,17 @@ document.getElementById("checkout-button").addEventListener("click", () => {
   updateCheckoutEstimate();
   checkoutModal.querySelector("input").focus();
 });
+document.getElementById("checkout-edit-order").addEventListener("click", () => {
+  closeCheckout();
+  openCart();
+});
 document.getElementById("close-checkout").addEventListener("click", closeCheckout);
 checkoutModal.addEventListener("click", (event) => {
   if (event.target === checkoutModal) closeCheckout();
 });
 checkoutModal.querySelector('[name="delivery"]').addEventListener("change", updateCheckoutEstimate);
 checkoutModal.querySelector('[name="promo_code"]').addEventListener("input", (event) => {
-  if (event.currentTarget.value.trim().toUpperCase() !== "SMARTBUNDLE" && activeSmartBundle) {
+  if (activeSmartBundle) {
     activeSmartBundle = null;
     checkoutModal.querySelector('[name="bundle_token"]').value = "";
   }
@@ -1180,6 +1349,7 @@ document.getElementById("checkout-form").addEventListener("submit", async (event
   }
   const formData = new FormData(form);
   const orderData = Object.fromEntries(formData.entries());
+  if (activeSmartBundle) orderData.promo_code = "SMARTBUNDLE";
   const phone = String(orderData.phone).replace(/\D/g, "");
   const submitButton = form.querySelector('[type="submit"]');
   submitButton.disabled = true;
@@ -1200,6 +1370,7 @@ document.getElementById("checkout-form").addEventListener("submit", async (event
     saveCart();
     renderCart();
     form.reset();
+    updateCheckoutNoteCount();
     updateCheckoutEstimate();
     closeCheckout();
     showOrderConfirmation();
@@ -1545,15 +1716,41 @@ mainNav.addEventListener("click", (event) => {
   }
 });
 
-document.getElementById("assistant-launcher").addEventListener("click", () => {
-  const open = assistantPanel.hidden;
+function setAssistantPanelOpen(open) {
   assistantPanel.hidden = !open;
+  document.getElementById("assistant-widget").classList.toggle("assistant-open", open);
   document.getElementById("assistant-launcher").setAttribute("aria-expanded", String(open));
   if (open) document.getElementById("assistant-input").focus();
+}
+
+document.getElementById("assistant-launcher").addEventListener("click", () => {
+  setAssistantPanelOpen(assistantPanel.hidden);
 });
-document.getElementById("close-assistant").addEventListener("click", () => {
-  assistantPanel.hidden = true;
-  document.getElementById("assistant-launcher").setAttribute("aria-expanded", "false");
+document.getElementById("close-assistant").addEventListener("click", () => setAssistantPanelOpen(false));
+assistantHistoryToggle.addEventListener("click", () => {
+  if (assistantBusy) return;
+  const showingHistory = !assistantHistorySection.hidden;
+  assistantHistorySection.hidden = showingHistory;
+  assistantPanel.classList.toggle("show-history", !showingHistory);
+  assistantHistoryToggle.setAttribute("aria-expanded", String(!showingHistory));
+  if (!showingHistory) renderAssistantHistoryList();
+});
+assistantPersonalizationToggle.addEventListener("change", async (event) => {
+  const toggle = event.currentTarget;
+  const previous = Boolean(currentCustomer?.ai_personalization_enabled);
+  const enabled = toggle.checked;
+  toggle.disabled = true;
+  try {
+    const result = await apiRequest("customer_ai_personalization", { enabled });
+    currentCustomer.ai_personalization_enabled = result.ai_personalization_enabled;
+    if (!enabled) localStorage.removeItem(menuActivityStorageKey);
+    showToast(result.message);
+  } catch (error) {
+    currentCustomer.ai_personalization_enabled = previous;
+    showToast(error.message);
+  } finally {
+    updateAssistantPersonalizationControl();
+  }
 });
 document.querySelector(".assistant-suggestions").addEventListener("click", (event) => {
   const suggestion = event.target.closest("[data-prompt]");
@@ -1562,15 +1759,301 @@ document.querySelector(".assistant-suggestions").addEventListener("click", (even
   document.getElementById("assistant-form").requestSubmit();
 });
 
-function appendAssistantMessage(text, kind) {
+function appendAssistantRecommendations(message, productIds) {
+  const recommendationList = document.createElement("div");
+  recommendationList.className = "assistant-recommendations";
+  productIds.forEach((id) => {
+    const item = products.find((candidate) => candidate.id === id);
+    if (!item) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "assistant-product";
+    button.textContent = `Add ${item.name} · ${formatRupiah(item.price)}`;
+    button.addEventListener("click", () => {
+      recordMenuActivity(item.id);
+      addProductToCart(item.id);
+    });
+    recommendationList.append(button);
+  });
+  if (recommendationList.childElementCount > 0) message.append(recommendationList);
+}
+
+function appendAssistantMessage(text, kind, productIds = []) {
+  const isUser = kind.includes("assistant-user");
+  const row = document.createElement("div");
+  row.className = `assistant-message-row ${isUser ? "assistant-from-user" : "assistant-from-ai"}`;
+  const avatar = document.createElement("span");
+  avatar.className = `assistant-message-avatar ${isUser ? "assistant-user-avatar" : "assistant-ai-avatar"}`;
+  avatar.setAttribute("aria-hidden", "true");
+  const fallbackInitial = isUser ? (currentCustomer?.full_name?.trim().charAt(0).toUpperCase() || "Y") : "K";
+  if (isUser && currentCustomer?.profile_image_url) {
+    const image = document.createElement("img");
+    image.alt = "";
+    image.referrerPolicy = "no-referrer";
+    image.addEventListener("error", () => {
+      avatar.replaceChildren();
+      avatar.textContent = fallbackInitial;
+    }, { once: true });
+    image.src = currentCustomer.profile_image_url;
+    avatar.append(image);
+  } else {
+    avatar.textContent = fallbackInitial;
+  }
+  const content = document.createElement("div");
+  content.className = "assistant-message-content";
+  const label = document.createElement("span");
+  label.className = "assistant-message-label";
+  label.textContent = isUser ? "You" : "Kenangan";
   const message = document.createElement("div");
   message.className = `assistant-message ${kind}`;
   message.textContent = text;
+  if (kind.includes("assistant-loading")) message.setAttribute("role", "status");
+  if (!isUser && productIds.length > 0) appendAssistantRecommendations(message, productIds);
+  content.append(label, message);
+  row.append(...(isUser ? [content, avatar] : [avatar, content]));
   const messages = document.getElementById("assistant-messages");
-  messages.append(message);
+  messages.append(row);
   messages.scrollTop = messages.scrollHeight;
   return message;
 }
+
+function assistantStorageKey(customer) {
+  return `kenangan-kopi-ai-history-v1-${customer ? `customer-${customer.id}` : "guest"}`;
+}
+
+function normalizeAssistantThread(thread) {
+  if (!thread || typeof thread.id !== "string" || !Array.isArray(thread.messages)) return null;
+  const messages = thread.messages
+    .filter((message) =>
+      message &&
+      ["user", "assistant"].includes(message.role) &&
+      typeof message.content === "string" &&
+      message.content.length <= 5000
+    )
+    .slice(-40)
+    .map((message) => ({
+      role: message.role,
+      content: message.content,
+      createdAt: typeof message.createdAt === "string" ? message.createdAt : new Date(0).toISOString(),
+      recommendations: Array.isArray(message.recommendations)
+        ? message.recommendations.filter((id) => typeof id === "string").slice(0, 10)
+        : []
+    }));
+  if (messages.length === 0) return null;
+  return {
+    id: thread.id.slice(0, 80),
+    title: typeof thread.title === "string" ? thread.title.slice(0, 72) : "Coffee chat",
+    updatedAt: typeof thread.updatedAt === "string" ? thread.updatedAt : new Date(0).toISOString(),
+    messages
+  };
+}
+
+function saveAssistantHistory() {
+  if (!assistantHistoryStorageUsable) return;
+  try {
+    assistantThreads.sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
+    assistantThreads = assistantThreads.slice(0, 12);
+    localStorage.setItem(assistantHistoryStorageKey, JSON.stringify({
+      version: 1,
+      activeId: activeAssistantThreadId,
+      threads: assistantThreads
+    }));
+    assistantHistoryStorageWarningShown = false;
+  } catch (error) {
+    console.warn("Chat history could not be saved in this browser.", error);
+    if (!assistantHistoryStorageWarningShown) {
+      showToast("Chat history could not be saved in this browser.");
+      assistantHistoryStorageWarningShown = true;
+    }
+  }
+}
+
+function loadAssistantHistory(customer) {
+  assistantHistoryStorageKey = assistantStorageKey(customer);
+  assistantThreads = [];
+  activeAssistantThreadId = null;
+  assistantConversation = [];
+  assistantHistoryStorageUsable = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem(assistantHistoryStorageKey) || "{}");
+    if (saved && Object.keys(saved).length > 0 &&
+        (saved.version !== 1 || !Array.isArray(saved.threads))) {
+      throw new Error("Saved chat history has an unsupported format.");
+    }
+    if (saved && saved.version === 1 && Array.isArray(saved.threads)) {
+      assistantThreads = saved.threads
+        .map(normalizeAssistantThread)
+        .filter(Boolean)
+        .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))
+        .slice(0, 12);
+      if (typeof saved.activeId === "string" &&
+          assistantThreads.some((thread) => thread.id === saved.activeId)) {
+        activeAssistantThreadId = saved.activeId;
+      }
+    }
+  } catch (error) {
+    console.warn("Saved chat history could not be read.", error);
+    assistantHistoryStorageUsable = false;
+    assistantHistoryStorageWarningShown = true;
+    showToast("Saved chat history could not be loaded.");
+  }
+  assistantHistorySection.hidden = true;
+  assistantPanel.classList.remove("show-history");
+  assistantHistoryToggle.setAttribute("aria-expanded", "false");
+  if (activeAssistantThreadId) {
+    selectAssistantThread(activeAssistantThreadId, false);
+  } else {
+    startNewAssistantConversation(false);
+  }
+  renderAssistantHistoryList();
+}
+
+function ensureAssistantThread() {
+  let thread = assistantThreads.find((item) => item.id === activeAssistantThreadId);
+  if (!thread) {
+    const id = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    thread = {
+      id,
+      title: "Coffee chat",
+      updatedAt: new Date().toISOString(),
+      messages: []
+    };
+    assistantThreads.unshift(thread);
+    activeAssistantThreadId = id;
+  }
+  return thread;
+}
+
+function saveAssistantHistoryMessage(role, content, recommendations = []) {
+  const thread = ensureAssistantThread();
+  thread.messages.push({
+    role,
+    content,
+    createdAt: new Date().toISOString(),
+    recommendations: role === "assistant" ? recommendations : []
+  });
+  thread.messages = thread.messages.slice(-40);
+  if (role === "user" && thread.title === "Coffee chat") {
+    thread.title = content.trim().replace(/\s+/g, " ").slice(0, 72) || "Coffee chat";
+  }
+  thread.updatedAt = new Date().toISOString();
+  saveAssistantHistory();
+  renderAssistantHistoryList();
+}
+
+function formatAssistantHistoryDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? ""
+    : new Intl.DateTimeFormat("en", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(date);
+}
+
+function renderAssistantHistoryList() {
+  assistantHistoryList.replaceChildren();
+  if (assistantThreads.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "assistant-history-empty";
+    empty.textContent = "Your coffee chats will show up here.";
+    assistantHistoryList.append(empty);
+    assistantClearHistory.disabled = true;
+    return;
+  }
+  assistantClearHistory.disabled = false;
+  assistantThreads.forEach((thread) => {
+    const row = document.createElement("div");
+    row.className = "assistant-history-item";
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "assistant-history-open";
+    open.dataset.assistantThreadId = thread.id;
+    open.setAttribute("aria-current", String(thread.id === activeAssistantThreadId));
+    const title = document.createElement("strong");
+    title.className = "assistant-history-title";
+    title.textContent = thread.title;
+    const meta = document.createElement("span");
+    meta.className = "assistant-history-meta";
+    meta.textContent = `${thread.messages.length} messages · ${formatAssistantHistoryDate(thread.updatedAt)}`;
+    open.append(title, meta);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "assistant-history-delete";
+    remove.dataset.deleteAssistantThread = thread.id;
+    remove.setAttribute("aria-label", `Delete chat: ${thread.title}`);
+    remove.title = "Delete chat";
+    remove.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg>';
+    row.append(open, remove);
+    assistantHistoryList.append(row);
+  });
+}
+
+function selectAssistantThread(threadId, persist = true) {
+  const thread = assistantThreads.find((item) => item.id === threadId);
+  if (!thread) return;
+  activeAssistantThreadId = thread.id;
+  assistantConversation = thread.messages
+    .slice(-8)
+    .map(({ role, content }) => ({ role, content: content.slice(0, 500) }));
+  assistantHistorySection.hidden = true;
+  assistantPanel.classList.remove("show-history");
+  assistantHistoryToggle.setAttribute("aria-expanded", "false");
+  const messages = document.getElementById("assistant-messages");
+  messages.replaceChildren();
+  thread.messages.forEach((message) => {
+    appendAssistantMessage(
+      message.content,
+      message.role === "user" ? "assistant-user" : "assistant-reply",
+      message.recommendations
+    );
+  });
+  document.getElementById("assistant-input").value = "";
+  if (persist) saveAssistantHistory();
+  renderAssistantHistoryList();
+}
+
+function startNewAssistantConversation(focusInput = true) {
+  activeAssistantThreadId = null;
+  assistantConversation = [];
+  assistantHistorySection.hidden = true;
+  assistantPanel.classList.remove("show-history");
+  assistantHistoryToggle.setAttribute("aria-expanded", "false");
+  const messages = document.getElementById("assistant-messages");
+  messages.replaceChildren();
+  appendAssistantMessage(
+    "Hi! Tell me how you’re feeling, what you’re craving, or your budget, and I’ll help find a coffee or treat for your moment.",
+    "assistant-reply"
+  );
+  document.getElementById("assistant-input").value = "";
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  document.getElementById("assistant-widget").classList.remove("speaking");
+  saveAssistantHistory();
+  renderAssistantHistoryList();
+  if (focusInput) document.getElementById("assistant-input").focus();
+}
+
+assistantHistoryList.addEventListener("click", (event) => {
+  if (assistantBusy) return;
+  const remove = event.target.closest("[data-delete-assistant-thread]");
+  if (remove) {
+    const threadId = remove.dataset.deleteAssistantThread;
+    assistantThreads = assistantThreads.filter((thread) => thread.id !== threadId);
+    if (activeAssistantThreadId === threadId) {
+      startNewAssistantConversation(false);
+    } else {
+      saveAssistantHistory();
+      renderAssistantHistoryList();
+    }
+    return;
+  }
+  const open = event.target.closest("[data-assistant-thread-id]");
+  if (open) selectAssistantThread(open.dataset.assistantThreadId);
+});
+
+assistantClearHistory.addEventListener("click", () => {
+  if (assistantBusy || assistantThreads.length === 0 ||
+      !window.confirm("Clear all saved chats from this browser?")) return;
+  assistantThreads = [];
+  startNewAssistantConversation(false);
+});
 
 document.getElementById("assistant-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1578,67 +2061,86 @@ document.getElementById("assistant-form").addEventListener("submit", async (even
   const message = input.value.trim();
   if (!message || assistantBusy) return;
   assistantBusy = true;
+  ensureAssistantThread();
+  const requestThreadId = activeAssistantThreadId;
+  const requestStorageKey = assistantHistoryStorageKey;
   appendAssistantMessage(message, "assistant-user");
+  saveAssistantHistoryMessage("user", message);
   input.value = "";
   input.disabled = true;
   const sendButton = document.querySelector("#assistant-form button[type='submit']");
   const suggestions = document.querySelectorAll(".assistant-suggestions button");
+  const historyButtons = assistantHistoryList.querySelectorAll("button");
   sendButton.disabled = true;
   suggestions.forEach((button) => { button.disabled = true; });
-  const loading = appendAssistantMessage("One moment while I think...", "assistant-reply assistant-loading");
+  historyButtons.forEach((button) => { button.disabled = true; });
+  const loading = appendAssistantMessage("Finding a match…", "assistant-reply assistant-loading");
   try {
-    if (!apiAvailable) throw new Error("The assistant requires XAMPP and an active database connection.");
+    if (!apiAvailable) throw new Error("Chat is unavailable. Please try again later.");
     const result = await apiRequest("assistant", {
       message,
       conversation: assistantConversation.slice(-8),
+      menu_activity: getMenuActivityForSuggestions(),
       outlet_id: Number(checkoutModal.querySelector('[name="outlet_id"]').value) || null
     });
-    if (typeof result.reply !== "string" || !Array.isArray(result.recommendations)) {
-      throw new Error("The assistant response could not be displayed. Please try again.");
+    if (typeof result.reply !== "string" || !result.reply.trim() ||
+        !Array.isArray(result.recommendations)) {
+      throw new Error("Your message could not be displayed. Please try again.");
     }
     loading.textContent = result.reply;
-    assistantConversation.push({ role: "user", content: message }, { role: "assistant", content: result.reply });
-    assistantConversation = assistantConversation.slice(-8);
+    const recommendedIds = [];
     speakAssistantReply(result.reply);
-    const recommendationList = document.createElement("div");
-    recommendationList.className = "assistant-recommendations";
     result.recommendations.forEach((product) => {
       const item = products.find((candidate) => candidate.id === product.id);
       if (!item) return;
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "assistant-product";
-      button.textContent = `Add ${item.name} · ${formatRupiah(item.price)}`;
-      button.addEventListener("click", () => addProductToCart(item.id));
-      recommendationList.append(button);
+      recommendedIds.push(item.id);
     });
-    if (recommendationList.childElementCount > 0) loading.append(recommendationList);
+    appendAssistantRecommendations(loading, recommendedIds);
+    if (activeAssistantThreadId === requestThreadId &&
+        assistantHistoryStorageKey === requestStorageKey) {
+      assistantConversation.push(
+        { role: "user", content: message },
+        { role: "assistant", content: result.reply.slice(0, 500) }
+      );
+      assistantConversation = assistantConversation.slice(-8);
+      saveAssistantHistoryMessage("assistant", result.reply, recommendedIds);
+    }
   } catch (error) {
     loading.textContent = error.message;
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "assistant-retry";
+    retry.textContent = "Try again";
+    retry.addEventListener("click", () => {
+      const failedRow = retry.closest(".assistant-message-row");
+      const previousRow = failedRow?.previousElementSibling;
+      if (previousRow?.classList.contains("assistant-from-user")) previousRow.remove();
+      failedRow?.remove();
+      const thread = assistantThreads.find((item) => item.id === activeAssistantThreadId);
+      const lastMessage = thread?.messages[thread.messages.length - 1];
+      if (lastMessage?.role === "user" && lastMessage.content === message) {
+        thread.messages.pop();
+        saveAssistantHistory();
+        renderAssistantHistoryList();
+      }
+      input.value = message;
+      document.getElementById("assistant-form").requestSubmit();
+    });
+    loading.append(document.createTextNode(" "), retry);
   } finally {
     assistantBusy = false;
     input.disabled = false;
     sendButton.disabled = false;
     suggestions.forEach((button) => { button.disabled = false; });
-    input.focus();
+    historyButtons.forEach((button) => { button.disabled = false; });
+    if (!assistantPanel.hidden) input.focus();
     document.getElementById("assistant-messages").scrollTop =
       document.getElementById("assistant-messages").scrollHeight;
   }
 });
 
 document.getElementById("reset-assistant").addEventListener("click", () => {
-  if (assistantBusy) return;
-  assistantConversation = [];
-  const messages = document.getElementById("assistant-messages");
-  messages.replaceChildren();
-  appendAssistantMessage(
-    "Hi! I can help you find coffee to match your taste, suggest a snack, or find something within your budget. What are you in the mood for?",
-    "assistant-reply"
-  );
-  document.getElementById("assistant-input").value = "";
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-  document.getElementById("assistant-widget").classList.remove("speaking");
-  document.getElementById("assistant-input").focus();
+  if (!assistantBusy) startNewAssistantConversation();
 });
 
 function speakAssistantReply(message) {
@@ -1680,8 +2182,7 @@ document.addEventListener("keydown", (event) => {
     closeCheckout();
     closeConfirmation();
     closeAuth();
-    assistantPanel.hidden = true;
-    document.getElementById("assistant-launcher").setAttribute("aria-expanded", "false");
+    setAssistantPanelOpen(false);
   }
 });
 
@@ -1698,5 +2199,6 @@ if (featuredCups) {
   updateFeaturedProduct();
 }
 renderCart();
+loadAssistantHistory(null);
 initializeStore();
 if (featuredCups) startFeaturedRotation();

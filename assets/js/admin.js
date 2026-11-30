@@ -3,7 +3,7 @@ let dashboardData = { orders: [], products: [], outlets: [], chart: [] };
 let activeChartMetric = "orders";
 let activePage = "overview";
 
-const formatRupiah = (amount) => new Intl.NumberFormat("en-US", {
+const formatRupiah = (amount) => new Intl.NumberFormat("id-ID", {
   style: "currency",
   currency: "IDR",
   maximumFractionDigits: 0
@@ -126,6 +126,9 @@ function renderOrders(orders) {
     const items = (order.items || []).map((item) =>
       `${escapeHtml(item.name)} × ${Number(item.quantity)}${escapeHtml(orderOptionsLabel(item.options))}`
     ).join("<br>");
+    const customerNote = typeof order.customer_note === "string" && order.customer_note.trim()
+      ? `<small class="admin-order-note"><strong>Customer note:</strong> ${escapeHtml(order.customer_note)}</small>`
+      : "";
     const options = availableOrderStatuses(order).map((status) =>
       `<option value="${status}"${status === order.status ? " selected" : ""}>${escapeHtml(orderStatuses[status] || status)}</option>`
     ).join("");
@@ -135,7 +138,7 @@ function renderOrders(orders) {
     return `<tr data-order-no="${escapeHtml(order.order_no)}">
       <td><strong>${escapeHtml(order.order_no)}</strong><small>${escapeHtml(date)}</small></td>
       <td>${escapeHtml(order.customer_name)}<small>${escapeHtml(order.customer_email)}</small><small>${escapeHtml(order.customer_phone)}</small><small>Outlet · ${escapeHtml(order.outlet_name || "Not specified")}</small><small>${escapeHtml(deliveryMethods[order.delivery_method] || order.delivery_method)} · ${escapeHtml(order.delivery_address)}</small></td>
-      <td>${items || "—"}</td>
+      <td>${items || "—"}${customerNote}</td>
       <td>${escapeHtml(paymentMethods[order.payment_method] || order.payment_method)}<small>${escapeHtml(paymentStatuses[order.payment_status] || order.payment_status)}</small></td>
       <td><strong>${formatRupiah(order.total)}</strong></td>
       <td><label class="sr-only" for="status-${Number(order.id)}">Order status ${escapeHtml(order.order_no)}</label><select id="status-${Number(order.id)}" name="status">${options}</select></td>
@@ -188,7 +191,7 @@ function renderStock(products) {
     currentStock: Number(product.outlet_stock?.[selectedId] || 0)
   }));
   document.getElementById("inventory-menu-total").textContent = String(selectedProducts.length);
-  document.getElementById("inventory-unit-total").textContent = new Intl.NumberFormat("en-US")
+  document.getElementById("inventory-unit-total").textContent = new Intl.NumberFormat("id-ID")
     .format(selectedProducts.reduce((total, product) =>
       total + (Number(product.is_active) === 1 ? product.currentStock : 0), 0
     ));
@@ -276,11 +279,14 @@ function renderKitchenOrders(orders = dashboardData.orders) {
     const items = (order.items || []).map((item) =>
       `<strong>${Number(item.quantity)}×</strong> ${escapeHtml(item.name)}${escapeHtml(orderOptionsLabel(item.options))}`
     ).join("<br>");
+    const customerNote = typeof order.customer_note === "string" && order.customer_note.trim()
+      ? `<small class="admin-order-note"><strong>Customer note:</strong> ${escapeHtml(order.customer_note)}</small>`
+      : "";
     const nextStatus = order.delivery_method === "pickup" ? "ready_for_pickup" : "shipped";
     const nextLabel = order.delivery_method === "pickup" ? "Ready for pickup" : "Ready to ship";
     return `<tr data-order-no="${escapeHtml(order.order_no)}">
       <td data-label="Order"><strong>${escapeHtml(order.order_no)}</strong><small>${new Date(String(order.created_at).replace(" ", "T")).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}</small></td>
-      <td data-label="Items to prepare">${items || "—"}</td>
+      <td data-label="Items to prepare">${items || "—"}${customerNote}</td>
       <td data-label="Outlet">${escapeHtml(order.outlet_name || "—")}</td>
       <td data-label="Method">${escapeHtml(deliveryMethods[order.delivery_method] || order.delivery_method)}</td>
       <td data-label="Kitchen status"><span class="availability ${order.status === "ready_for_pickup" ? "is-available" : "is-low"}">${escapeHtml(orderStatuses[order.status] || order.status)}</span></td>
@@ -312,10 +318,10 @@ function chartLabel(date) {
 
 function compactRupiah(amount) {
   if (amount >= 1_000_000) {
-    return `Rp${new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(amount / 1_000_000)}M`;
+    return `Rp${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(amount / 1_000_000)}M`;
   }
   if (amount >= 1000) {
-    return `Rp${new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(amount / 1000)}K`;
+    return `Rp${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(amount / 1000)}K`;
   }
   return formatRupiah(amount);
 }
@@ -662,8 +668,8 @@ document.getElementById("outlet-create-form").addEventListener("submit", async (
   button.disabled = true;
   try {
     const data = Object.fromEntries(new FormData(form).entries());
-    data.latitude = Number(data.latitude);
-    data.longitude = Number(data.longitude);
+    data.latitude = data.latitude === "" ? null : Number(data.latitude);
+    data.longitude = data.longitude === "" ? null : Number(data.longitude);
     const result = await apiRequest("admin_create_outlet", data);
     form.reset();
     if (await loadDashboard()) setMessage(document.getElementById("dashboard-message"), result.message);

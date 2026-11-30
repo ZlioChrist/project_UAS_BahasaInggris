@@ -187,6 +187,7 @@ tbody tr:hover { background: #fdfbf8; }
 td strong, td small { display: block; }
 td strong { color: var(--ink); font-size: 9px; }
 td small { max-width: 215px; margin-top: 4px; color: var(--muted); font-size: 8px; line-height: 1.4; }
+td .admin-order-note { max-width: 280px; white-space: pre-line; }
 td select, td input[type="number"] { width: 112px; min-height: 31px; padding: 0 7px; border: 1px solid var(--line); border-radius: 5px; background: white; color: var(--ink); font-size: 9px; }
 td input[type="number"] { width: 94px; }
 .toggle-label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }

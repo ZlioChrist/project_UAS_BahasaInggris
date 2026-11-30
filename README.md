@@ -9,8 +9,22 @@ Kopi Kenangan is an online store built with HTML, CSS, JavaScript, PHP, and MySQ
 3. For a new installation, import `database/sql/schema.sql` through phpMyAdmin. It creates the `kenangan_kopi` database, initial product catalog, an online outlet, and initial inventory. If you already have store data, do not import the schema; use the migrations in step 6 instead.
 4. Open `http://localhost/kopi_kenangan/`. Do not open the PHP pages as `file://`; Apache must run the API. The site includes `index.php`, `menu.php`, `story.php`, `promo.php`, and `tracking.php`.
 5. The default database settings match a local XAMPP installation (`127.0.0.1`, user `root`, no password). Configure `KK_DB_HOST`, `KK_DB_NAME`, `KK_DB_USER`, and `KK_DB_PASSWORD` in the Apache environment for other setups.
-6. To upgrade an existing database, import these migrations from `database/sql` in order: `upgrade_midtrans.sql`, `upgrade_customers.sql`, `upgrade_catalog.sql`, `upgrade_admin.sql`, `upgrade_platform_features.sql`, and `upgrade_smart_bundle.sql`. Existing stock is preserved. The migrations add online outlets where needed, initial inventory for products without outlet stock, loyalty points, phone verification, notifications, and drink preferences on order items. Leave physical coordinates blank for online-only outlets.
-7. Run `composer install` from the project directory to install the Web Push dependency required by the API.
+6. To upgrade an existing database, import these migrations from `database/sql` in order: `upgrade_midtrans.sql`, `upgrade_customers.sql`, `upgrade_catalog.sql`, `upgrade_admin.sql`, `upgrade_platform_features.sql`, `upgrade_smart_bundle.sql`, `upgrade_ai_personalization.sql`, `upgrade_customer_profile_image.sql`, and `upgrade_customer_order_note.sql`. Existing stock is preserved. The migrations add online outlets where needed, initial inventory for products without outlet stock, loyalty points, phone verification, notifications, drink preferences on order items, opt-in AI personalization, customer profile photos, and customer order notes. Leave physical coordinates blank for online-only outlets.
+7. Run `composer install` from the project directory to install the Google token-verification and Web Push dependencies required by the API.
+
+## Configure Google sign-in
+
+1. In Google Cloud Console, configure the OAuth consent screen and create an OAuth client ID with application type **Web application**.
+2. Add the website origin under **Authorized JavaScript origins** (for local XAMPP, `http://localhost`; add your production `https://` origin when hosting). The popup-based sign-in does not require an authorized redirect URI.
+3. Add the client ID to Apache's environment and restart Apache:
+
+   ```apache
+   SetEnv KK_GOOGLE_CLIENT_ID "your-google-oauth-client-id"
+   ```
+
+The client ID is public and is used by Google's sign-in button. ID tokens are verified on the server with Google's PHP authentication library before a customer session is created. Google accounts use the verified email to sign in to a matching customer account or create one; Google does not provide a phone number, so customers enter it at checkout. Admin sign-in remains separate.
+
+The verified Google profile photo is used for the customer's account and chat avatars. Only HTTPS profile images hosted on `googleusercontent.com` are accepted; accounts without a photo use an initials/icon fallback.
 
 ## Project structure
 
@@ -40,15 +54,17 @@ Use your own strong password. Do not store a plain-text password or its hash in 
 
 ## Configure the AI barista
 
-The AI barista uses an OpenAI-compatible Chat Completions provider. It does not fall back to canned/local recommendations. The defaults use Google Gemini through Google AI Studio; `gemini-3.8-flash` currently has a limited free tier. If that model returns HTTP 503 due to demand, the API retries once with `gemini-3.5-flash-lite`. Free-tier limits and model availability can change, and Google may use free-tier content to improve its products. Do not send sensitive or private information to the assistant.
-
-Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/app/api-keys). Set the API key in the Apache environment, such as `C:\xampp\apache\conf\extra\httpd-xampp.conf`, and restart Apache:
+The AI barista uses Cloudflare Workers AI's OpenAI-compatible Chat Completions endpoint. The default model is `@cf/aisingapore/gemma-sea-lion-v4-27b-it`, designed for Southeast Asian languages. Check the [Cloudflare model page](https://developers.cloudflare.com/workers-ai/models/gemma-sea-lion-v4-27b-it/) for current limits and pricing. Create a Workers AI API token and copy your Account ID from the Cloudflare dashboard. If creating a custom token, grant it Workers AI Read and Edit permissions. Set both in Apache's environment, such as `C:\xampp\apache\conf\extra\httpd-xampp.conf`, then restart Apache:
 
 ```apache
-SetEnv KK_AI_API_KEY "your-new-gemini-api-key"
+SetEnv KK_AI_ACCOUNT_ID "your-cloudflare-account-id"
+SetEnv KK_AI_API_KEY "your-cloudflare-workers-ai-token"
+SetEnv KK_AI_MODEL "@cf/aisingapore/gemma-sea-lion-v4-27b-it"
 ```
 
-Keep the API key on the server. Never add it to JavaScript, HTML, source control, or chat. The defaults are `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` and `gemini-3.8-flash`; override `KK_AI_API_URL` or `KK_AI_MODEL` only when needed. Other OpenAI-compatible providers can be used by setting their Chat Completions URL and model. The AI receives recent conversation turns and the selected outlet's currently available catalog; it should not be given private order history. Free-tier limits and terms apply.
+Keep the token on the server. Never add it to JavaScript, HTML, source control, or chat. Cloudflare's default endpoint is assembled from the Account ID. Other OpenAI-compatible providers can be selected by setting both `KK_AI_API_URL` and `KK_AI_MODEL`. The AI receives recent conversation turns and the selected outlet's in-stock catalog.
+
+Purchase-based personalization is off by default. A signed-in customer can explicitly enable it in the AI panel; then the server summarizes up to 10 recent completed orders (popular products and quantities, without the customer's name, email, phone, address, or order numbers) and sends that summary with AI requests. No inferred profile is saved, and the customer can turn personalization off at any time. Up to 12 recent conversations (up to 40 messages each) can be resumed from the AI history panel. This history is stored only in the current browser, separated between guest and customer accounts, and can be deleted there; it is not synchronized between devices or uploaded as a conversation archive. Up to eight earlier messages from the selected chat, plus the current message, may be sent to Cloudflare as context with each AI request. Customer messages are sent to Cloudflare for AI replies whether personalization is on or off. Avoid sending sensitive information.
 
 ## Configure Midtrans payments
 
@@ -84,7 +100,8 @@ Restart Apache after changing environment variables. OTP codes expire after 10 m
 - Kenangan 1-Tap Smart Bundle remembers a customer's recent drink options and can offer a frequent pairing during the 2–4 PM off-peak window or after five days without a successful order. Eligibility, outlet stock, discount, and one-time redemption are validated by the server.
 - Loyalty points are awarded after a verified Midtrans payment or completed cash-on-delivery order. The `KENANGAN15` promotion is limited to one use per email, requires a Rp30,000 minimum, and applies up to Rp15,000 off when eligible.
 - Customer notifications are stored in the database. Web Push delivery requires VAPID configuration and customer permission.
-- The AI barista is a live conversational model when configured. It gives concise English answers about coffee, drinks, the menu, and ordering, and limits product recommendations to the selected outlet's available catalog.
+- The AI barista is a live conversational model when configured. It always answers in English, even when a customer writes in another language, and limits product recommendations to the selected outlet's available catalog.
+- AI chat includes resumable, deletable browser-local conversation history, optional order-based personalization, quick prompts, text-to-speech, and menu recommendations that can be added to the cart.
 - Newsletter subscriptions are stored in the database.
 
 ## Production checklist

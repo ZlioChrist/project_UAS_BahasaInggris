@@ -27,7 +27,7 @@ $pageDescriptions = [
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/style.css?v=20261103-smart-bundle-v1">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261130-category-toolbar-v1">
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -42,6 +42,8 @@ $pageDescriptions = [
     <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
     <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.7 9a7 7 0 0 1 11.6-2L20 12M4 12l2.7 5a7 7 0 0 0 11.6-2"/></symbol>
+    <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5m4-1v5l3 2"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></symbol>
     <symbol id="icon-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></symbol>
     <symbol id="icon-heart" viewBox="0 0 24 24"><path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11a4.7 4.7 0 0 1 8.8-2.3 4.7 4.7 0 0 1 8.8 2.3Z"/></symbol>
     <symbol id="icon-leaf" viewBox="0 0 24 24"><path d="M20 4C10 4 5 7.5 5 13a6 6 0 0 0 6 6c5.5 0 9-5 9-15Z"/><path d="M4 21c3-5 7-8 12-11"/></symbol>
@@ -70,7 +72,7 @@ $pageDescriptions = [
       <span class="backend-status" id="backend-status" role="status">Connecting to the store...</span>
       <div class="account-wrap">
         <button class="account-button" id="account-button" aria-label="Sign in or create an account">
-          <span class="account-avatar" aria-hidden="true"><svg class="icon"><use href="#icon-user"></use></svg></span><span class="account-label" id="account-label">Sign in</span>
+          <span class="account-avatar" aria-hidden="true"><img id="account-avatar-image" alt="" referrerpolicy="no-referrer" hidden><svg class="icon" id="account-avatar-fallback"><use href="#icon-user"></use></svg></span><span class="account-label" id="account-label">Sign in</span>
         </button>
         <div class="account-menu" id="account-menu" hidden>
           <span id="account-email-label">Customer account</span>
@@ -205,9 +207,6 @@ $pageDescriptions = [
             aria-label="Scroll categories right" aria-controls="category-list">
             <svg class="icon" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
           </button>
-        </div>
-        <div class="menu-toolbar-meta">
-          <span class="category-scroll-hint">Choose a category to filter the menu</span>
         </div>
       </div>
       <div class="product-sections" id="product-grid"></div>
@@ -347,30 +346,52 @@ $pageDescriptions = [
 
   <div class="modal-backdrop" id="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title" aria-hidden="true">
     <form class="checkout-modal" id="checkout-form">
-      <div class="drawer-header"><div><span class="eyebrow">JUST ONE MORE STEP</span><h2 id="checkout-title">Order details</h2></div><button class="icon-button" type="button" id="close-checkout" aria-label="Close checkout"><svg class="icon"><use href="#icon-close"></use></svg></button></div>
-      <div class="checkout-fields">
-        <input type="hidden" name="bundle_token" value="">
-        <p class="checkout-account-note" id="checkout-account-note"></p>
-        <label>Full name<input name="name" autocomplete="name" required placeholder="Recipient name"></label>
-        <label>Phone number<input name="phone" type="tel" autocomplete="tel" required placeholder="08xxxxxxxxxx"></label>
-        <label>Account email<input name="email" type="email" autocomplete="email" required readonly></label>
-        <label>Delivery address<textarea name="address" autocomplete="street-address" required rows="3" placeholder="Street, house number, district"></textarea></label>
-        <label>Order fulfillment outlet<select name="outlet_id" required><option value="">Loading outlets...</option></select></label>
-        <button class="text-link outlet-nearest-button" id="find-nearest-outlet" type="button">Find the nearest outlet</button>
-        <p class="outlet-selection-note" id="outlet-selection-note" role="status">Choose an outlet to check menu availability.</p>
-        <label>Delivery method<select name="delivery" required><option value="regular">Regular · Rp8,000</option><option value="same_day">Same day · Rp15,000</option><option value="pickup">Pick up at outlet · Free</option></select></label>
-        <label>Payment method<select name="payment" required><option value="">Choose a payment method</option><option value="midtrans_snap">QRIS · E-wallet · Bank transfer/VA (Midtrans)</option><option value="cod">Cash on delivery (COD)</option></select></label>
-        <label>Offer code (optional)<input name="promo_code" placeholder="Example: KENANGAN15" autocomplete="off"></label>
-        <p class="payment-demo-notice">Online payments open on Midtrans's secure page. Available QRIS, e-wallet, and bank transfer/VA options depend on your merchant account settings. COD is paid when your order arrives.</p>
+      <div class="checkout-main">
+        <div class="drawer-header">
+          <div>
+            <span class="eyebrow">ALMOST THERE · SECURE CHECKOUT</span>
+            <h2 id="checkout-title">Complete your order</h2>
+            <p class="checkout-intro">A few details, then we’ll get your favorites ready.</p>
+          </div>
+          <button class="icon-button" type="button" id="close-checkout" aria-label="Close checkout"><svg class="icon"><use href="#icon-close"></use></svg></button>
+        </div>
+        <div class="checkout-fields">
+          <input type="hidden" name="bundle_token" value="">
+          <p class="checkout-account-note checkout-field-wide" id="checkout-account-note"></p>
+          <div class="checkout-section-title checkout-field-wide"><span>01</span><div><strong>Delivery details</strong><small>Where should we bring your order?</small></div></div>
+          <label>Full name<input name="name" autocomplete="name" required placeholder="Recipient name"></label>
+          <label>Phone number<input name="phone" type="tel" autocomplete="tel" required placeholder="08xxxxxxxxxx"></label>
+          <label class="checkout-field-wide">Account email<input name="email" type="email" autocomplete="email" required readonly></label>
+          <label class="checkout-field-wide">Delivery address<textarea name="address" autocomplete="street-address" required rows="3" placeholder="Street, house number, district"></textarea></label>
+          <label class="checkout-field-wide">Order fulfillment outlet<select name="outlet_id" required><option value="">Loading outlets...</option></select></label>
+          <button class="text-link outlet-nearest-button checkout-field-wide" id="find-nearest-outlet" type="button">Find the nearest outlet</button>
+          <p class="outlet-selection-note checkout-field-wide" id="outlet-selection-note" role="status">Choose an outlet to check menu availability.</p>
+          <div class="checkout-section-title checkout-field-wide"><span>02</span><div><strong>Delivery & payment</strong><small>Choose what works best for you.</small></div></div>
+          <label>Delivery method<select name="delivery" required><option value="regular">Regular · Rp8,000</option><option value="same_day">Same day · Rp15,000</option><option value="pickup">Pick up at outlet · Free</option></select></label>
+          <label>Payment method<select name="payment" required><option value="">Choose a payment method</option><option value="midtrans_snap">QRIS · E-wallet · Bank transfer/VA (Midtrans)</option><option value="cod">Cash on delivery (COD)</option></select></label>
+          <div class="checkout-section-title checkout-field-wide"><span>03</span><div><strong>Order notes</strong><small>Share any preferences for your order.</small></div></div>
+          <label class="checkout-field-wide">Order note (optional)<textarea id="checkout-customer-note" name="customer_note" maxlength="500" rows="3" placeholder="e.g. Less sweet, no straw, or delivery instructions" aria-describedby="checkout-note-help checkout-note-count"></textarea></label>
+          <div class="checkout-note-meta checkout-field-wide"><small id="checkout-note-help">We’ll pass your request to the outlet. Availability may vary.</small><span id="checkout-note-count">0/500</span></div>
+          <label class="checkout-field-wide">Offer code (optional)<input name="promo_code" placeholder="Example: KENANGAN15" autocomplete="off"></label>
+          <p class="payment-demo-notice checkout-field-wide">Online payments open on Midtrans's secure page. Available QRIS, e-wallet, and bank transfer/VA options depend on your merchant account settings. COD is paid when your order arrives.</p>
+        </div>
       </div>
-      <div class="checkout-breakdown">
-        <div><span>Subtotal</span><strong id="checkout-subtotal">Rp0</strong></div>
-        <div><span>Delivery</span><strong id="checkout-shipping">Rp8,000</strong></div>
-        <div id="checkout-discount-row" hidden><span id="checkout-discount-label">Discount</span><strong id="checkout-discount">−Rp0</strong></div>
-        <div class="checkout-total"><span>Order total</span><strong id="checkout-total">Rp0</strong></div>
-      </div>
-      <button type="submit" class="button button-dark checkout-submit">Place order <svg class="icon" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></button>
-      <p class="demo-note">Never share your PIN or one-time password with anyone.</p>
+      <aside class="checkout-summary" aria-labelledby="checkout-summary-title">
+        <div class="checkout-summary-heading">
+          <div><span class="eyebrow">MADE FOR THIS MOMENT</span><h3 id="checkout-summary-title">Your order</h3></div>
+          <button class="checkout-edit-order" id="checkout-edit-order" type="button">Edit</button>
+        </div>
+        <div class="checkout-summary-items" id="checkout-summary-items" aria-live="polite"></div>
+        <div class="checkout-breakdown">
+          <div><span>Subtotal</span><strong id="checkout-subtotal">Rp0</strong></div>
+          <div><span>Delivery</span><strong id="checkout-shipping">Rp8,000</strong></div>
+          <div id="checkout-discount-row" hidden><span id="checkout-discount-label">Discount</span><strong id="checkout-discount">−Rp0</strong></div>
+          <div class="checkout-total"><span>Order total</span><strong id="checkout-total">Rp0</strong></div>
+        </div>
+        <div class="checkout-assurance"><span aria-hidden="true">✓</span><p><strong>Freshly made, safely paid</strong><small>Your order is prepared after confirmation. Payment details stay protected.</small></p></div>
+        <button type="submit" class="button button-dark checkout-submit">Place your order <svg class="icon" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></button>
+        <p class="demo-note">Never share your PIN or one-time password with anyone.</p>
+      </aside>
     </form>
   </div>
   <div class="modal-backdrop auth-backdrop" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" aria-hidden="true">
@@ -383,6 +404,11 @@ $pageDescriptions = [
       <div class="auth-tabs" role="tablist" aria-label="Choose sign in or register">
         <button class="auth-tab active" id="login-tab" type="button" role="tab" aria-selected="true">Sign in</button>
         <button class="auth-tab" id="register-tab" type="button" role="tab" aria-selected="false">Create account</button>
+      </div>
+      <div class="google-signin-area" id="google-signin-area" hidden>
+        <div id="google-signin-button"></div>
+        <p class="auth-error" id="google-signin-error" aria-live="polite"></p>
+        <div class="auth-divider"><span>or continue with email</span></div>
       </div>
       <form id="login-form" class="auth-form">
         <label>Email<input name="email" type="email" autocomplete="email" required placeholder="name@email.com"></label>
@@ -424,38 +450,61 @@ $pageDescriptions = [
     </section>
   </div>
   <div class="assistant-widget" id="assistant-widget">
-    <button class="assistant-launcher" id="assistant-launcher" aria-label="Open the AI barista" aria-expanded="false" aria-controls="assistant-panel">
+    <button class="assistant-launcher" id="assistant-launcher" aria-label="Chat with Kenangan" aria-expanded="false" aria-controls="assistant-panel">
       <span class="launcher-mascot" aria-hidden="true">
         <svg viewBox="0 0 64 64"><circle cx="32" cy="33" r="25" fill="#f0d8ba"/><path d="M11 27c1-15 11-23 22-23 10 0 19 7 21 20-8-2-15-7-19-13-5 8-14 13-24 16Z" fill="#60412f"/><path d="m20 18 3-8 7 7m7-2 7-7 1 11" fill="#8a6041"/><circle cx="24" cy="34" r="2" fill="#3c3029"/><circle cx="40" cy="34" r="2" fill="#3c3029"/><path d="M27 42c3 4 8 4 11 0" fill="none" stroke="#a85d47" stroke-width="2.5" stroke-linecap="round"/><circle cx="17" cy="40" r="4" fill="#d88f79" opacity=".7"/><circle cx="47" cy="40" r="4" fill="#d88f79" opacity=".7"/><path d="M18 54c2-8 8-12 14-12s12 4 14 12" fill="#fff9ed" stroke="#60412f" stroke-width="2"/><path d="M22 51h20v5H22z" fill="#9a6645"/><path d="M27 51v5m5-5v5m5-5v5" stroke="#f5e8d8"/></svg>
-      </span><span>Ask the barista</span>
+      </span><span>Chat with Kenangan</span>
     </button>
-    <section class="assistant-panel" id="assistant-panel" aria-label="Kopi Kenangan AI barista" hidden>
+    <section class="assistant-panel" id="assistant-panel" aria-label="Kenangan chat" hidden>
       <div class="assistant-header">
         <span class="assistant-avatar" aria-hidden="true">
           <svg viewBox="0 0 64 64"><circle cx="32" cy="33" r="25" fill="#f0d8ba"/><path d="M11 27c1-15 11-23 22-23 10 0 19 7 21 20-8-2-15-7-19-13-5 8-14 13-24 16Z" fill="#60412f"/><circle cx="24" cy="34" r="2" fill="#3c3029"/><circle cx="40" cy="34" r="2" fill="#3c3029"/><path d="M27 42c3 4 8 4 11 0" fill="none" stroke="#a85d47" stroke-width="2.5" stroke-linecap="round"/><path d="M18 54c2-8 8-12 14-12s12 4 14 12" fill="#fff9ed" stroke="#60412f" stroke-width="2"/></svg>
         </span>
-        <span><strong>Your Coffee Companion</strong><small id="assistant-mode-label">Connecting to AI...</small></span>
-        <button class="icon-button" id="reset-assistant" type="button" aria-label="Start a new conversation"><svg class="icon"><use href="#icon-refresh"></use></svg></button>
-        <button class="icon-button" id="close-assistant" aria-label="Close AI barista"><svg class="icon"><use href="#icon-close"></use></svg></button>
+        <span><strong>Kenangan</strong><small id="assistant-mode-label">Here for your coffee moments</small></span>
+        <button class="icon-button assistant-history-toggle" id="assistant-history-toggle" type="button" aria-label="View chat history" aria-expanded="false" aria-controls="assistant-history"><svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg></button>
+        <button class="icon-button" id="reset-assistant" type="button" aria-label="Start a new conversation" title="New chat"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg></button>
+        <button class="icon-button" id="close-assistant" type="button" aria-label="Close chat"><svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg></button>
       </div>
-      <div class="assistant-messages" id="assistant-messages" aria-live="polite">
-        <div class="assistant-message assistant-reply">Hi! I'm your AI barista. Ask me about coffee, our menu, or anything else—I'm here to chat. What are you in the mood for?</div>
+      <section class="assistant-history" id="assistant-history" aria-label="Recent conversations" hidden>
+        <div class="assistant-history-heading">
+          <div><strong>Recent chats</strong><small>Saved on this device</small></div>
+          <button class="assistant-clear-history" id="assistant-clear-history" type="button">Clear all</button>
+        </div>
+        <div class="assistant-history-list" id="assistant-history-list" aria-live="polite"></div>
+        <p class="assistant-history-note">Your conversations stay in this browser. Clear them anytime.</p>
+      </section>
+      <div class="assistant-messages" id="assistant-messages" aria-live="polite" aria-relevant="additions text">
+        <div class="assistant-message-row assistant-from-ai">
+          <span class="assistant-message-avatar assistant-ai-avatar" aria-hidden="true">K</span>
+          <div class="assistant-message-content">
+            <span class="assistant-message-label">Kenangan</span>
+            <div class="assistant-message assistant-reply">Hi! Tell me how you’re feeling, what you’re craving, or your budget, and I’ll help find a coffee or treat for your moment.</div>
+          </div>
+        </div>
       </div>
       <div class="assistant-suggestions">
-        <button type="button" data-prompt="Recommend a creamy, sweet coffee">Creamy & sweet</button>
-        <button type="button" data-prompt="I don't drink coffee. What else would I like?">No coffee</button>
-        <button type="button" data-prompt="Suggest a coffee and snack under Rp50,000">A good deal</button>
+        <span class="assistant-suggestion-label">Try asking</span>
+        <button type="button" data-prompt="I want something comforting. What would you recommend?">Something comforting</button>
+        <button type="button" data-prompt="Help me discover a new drink based on what I like">Try something new</button>
+        <button type="button" data-prompt="Suggest a tasty drink and snack under Rp50,000">A drink & snack</button>
+      </div>
+      <div class="assistant-personalization">
+        <label for="assistant-personalization-toggle">
+          <input id="assistant-personalization-toggle" type="checkbox" disabled>
+          <span>Use my order and menu activity for suggestions</span>
+        </label>
+        <p id="assistant-personalization-note">Sign in to choose whether your recent orders and menu choices can help tailor suggestions.</p>
       </div>
       <form class="assistant-form" id="assistant-form">
-        <label class="sr-only" for="assistant-input">Message the AI barista</label>
+        <label class="sr-only" for="assistant-input">Message Kenangan</label>
         <input id="assistant-input" maxlength="500" placeholder="Ask me anything..." required>
         <button type="submit" aria-label="Send message"><svg class="icon" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></button>
       </form>
       <button type="button" class="voice-toggle" id="voice-toggle" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#icon-sound"></use></svg> Voice on · turn off</button>
-      <p class="assistant-disclaimer">AI-powered conversation. Menu and availability details come from the selected outlet's live catalog. Don't share sensitive personal information.</p>
+      <p class="assistant-disclaimer">Chat history is stored in this browser. Messages are sent to our service provider to deliver replies. Recent order summaries and menu choices are shared only when you opt in.</p>
     </section>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="assets/js/app.js?v=20261103-featured-page-guard-v3"></script>
+  <script src="assets/js/app.js?v=20261130-chat-empathy-v1"></script>
 </body>
 </html>
