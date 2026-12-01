@@ -56,6 +56,8 @@ let registerOtpPending = false;
 let otpConfigured = false;
 let pushPublicKey = "";
 let toastTimer;
+let pendingFavoriteProductId = null;
+let pendingFavoritesView = false;
 let featuredProduct = null;
 let featuredRotationTimer = null;
 let pauseFeaturedRotationUntil = 0;
@@ -63,8 +65,13 @@ let featuredSwipeStart = null;
 let ignoreFeaturedClickUntil = 0;
 let categoryDrag = null;
 let ignoreCategoryClickUntil = 0;
+let profilePhotoImage = null;
+let profilePhotoObjectUrl = "";
+let profilePhotoOffset = { x: 0, y: 0 };
+let profilePhotoZoom = 1;
+let profilePhotoPointer = null;
 const FAVORITES_FILTER = "__favorites";
-let favoriteProductIds = loadFavoriteProductIds();
+let favoriteProductIds = new Set();
 const legacyCartProducts = {
   "kenangan-mantan": "favorite-kopi-kenangan-mantan",
   "kopi-kenangan": "resto-s-picks-kopi-kenangan-mantan",
@@ -200,11 +207,15 @@ function renderCategories() {
 function updateHeaderFavoritesButton() {
   const button = document.getElementById("header-favorites");
   if (!button) return;
-  const favoriteCount = products.filter((product) => favoriteProductIds.has(product.id)).length;
+  const favoriteCount = currentCustomer
+    ? products.filter((product) => favoriteProductIds.has(product.id)).length
+    : 0;
   const isActive = activeCategory === FAVORITES_FILTER;
   button.classList.toggle("active", isActive);
   button.setAttribute("aria-pressed", String(isActive));
-  button.setAttribute("aria-label", isActive ? "Show all menu items" : "Show favorite menu items");
+  button.setAttribute("aria-label", !currentCustomer
+    ? "Sign in to view favorites"
+    : isActive ? "Show all menu items" : "Show favorite menu items");
   document.getElementById("header-favorites-count").textContent = String(favoriteCount);
 }
 
@@ -223,9 +234,14 @@ function scrollCategories(direction) {
   updateCategoryScrollButtons();
 }
 
-function loadFavoriteProductIds() {
+function favoriteStorageKey(customerId) {
+  return `kopi-kenangan-favorites-customer-${customerId}`;
+}
+
+function loadFavoriteProductIds(customer) {
+  if (!customer) return new Set();
   try {
-    const saved = JSON.parse(localStorage.getItem("kopi-kenangan-favorites") || "[]");
+    const saved = JSON.parse(localStorage.getItem(favoriteStorageKey(customer.id)) || "[]");
     if (!Array.isArray(saved) || saved.some((id) => typeof id !== "string")) {
       throw new TypeError("Invalid favorites list format.");
     }
@@ -237,8 +253,9 @@ function loadFavoriteProductIds() {
 }
 
 function saveFavoriteProductIds() {
+  if (!currentCustomer) return false;
   try {
-    localStorage.setItem("kopi-kenangan-favorites", JSON.stringify([...favoriteProductIds]));
+    localStorage.setItem(favoriteStorageKey(currentCustomer.id), JSON.stringify([...favoriteProductIds]));
     return true;
   } catch (error) {
     console.warn("Favorites could not be saved on this device.", error);
@@ -250,6 +267,11 @@ function saveFavoriteProductIds() {
 function toggleFavorite(id) {
   const product = products.find((item) => item.id === id);
   if (!product) return;
+  if (!currentCustomer) {
+    pendingFavoriteProductId = id;
+    openAuth();
+    return;
+  }
   if (favoriteProductIds.has(id)) favoriteProductIds.delete(id);
   else favoriteProductIds.add(id);
   const saved = saveFavoriteProductIds();
@@ -273,8 +295,12 @@ function escapeHtml(value) {
 
 function updateAssistantPersonalizationControl() {
   const enabled = Boolean(currentCustomer?.ai_personalization_enabled);
-  assistantPersonalizationToggle.checked = enabled;
-  assistantPersonalizationToggle.disabled = !currentCustomer;
+  [assistantPersonalizationToggle, document.getElementById("account-personalization-toggle")]
+    .filter(Boolean)
+    .forEach((toggle) => {
+      toggle.checked = enabled;
+      toggle.disabled = !currentCustomer;
+    });
   assistantPersonalizationNote.textContent = !currentCustomer
     ? "Your messages help guide this chat. Sign in to also use recent orders and menu choices for suggestions."
     : enabled
@@ -282,9 +308,51 @@ function updateAssistantPersonalizationControl() {
       : "Your messages help guide this chat. Turn on to also use recent orders and menu choices for suggestions.";
 }
 
+function updateCustomerAccountPage(customer) {
+  const signedOut = document.getElementById("customer-account-signed-out");
+  const management = document.getElementById("customer-account-management");
+  if (!signedOut || !management) return;
+  signedOut.hidden = Boolean(customer);
+  management.hidden = !customer;
+  if (!customer) return;
+
+  const name = customer.full_name || "";
+  document.getElementById("customer-account-name").textContent = name;
+  document.getElementById("customer-account-email").textContent = customer.email || "";
+  document.getElementById("customer-account-name-input").value = name;
+  document.getElementById("customer-account-email-input").value = customer.email || "";
+  document.getElementById("customer-account-phone-input").value = customer.phone || "";
+  document.getElementById("customer-account-address-input").value = customer.address || "";
+  document.getElementById("customer-account-tier").textContent = `${customer.membership_tier || "Basic"} member`;
+  document.getElementById("customer-account-points").textContent = String(Number(customer.loyalty_points) || 0);
+  document.getElementById("customer-account-avatar-initials").textContent = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toLocaleUpperCase("en"))
+    .join("");
+
+  const avatar = document.getElementById("customer-account-avatar-image");
+  avatar.onerror = () => {
+    avatar.hidden = true;
+    document.getElementById("customer-account-avatar-initials").hidden = false;
+  };
+  if (customer.profile_image_url) {
+    avatar.src = customer.profile_image_url;
+    avatar.hidden = false;
+    document.getElementById("customer-account-avatar-initials").hidden = true;
+  } else {
+    avatar.hidden = true;
+    avatar.removeAttribute("src");
+    document.getElementById("customer-account-avatar-initials").hidden = false;
+  }
+}
+
 function setCustomer(customer) {
   smartBundleRequest += 1;
   currentCustomer = customer;
+  favoriteProductIds = loadFavoriteProductIds(customer);
+  if (!customer && activeCategory === FAVORITES_FILTER) activeCategory = "All";
   menuActivityStorageKey = menuActivityKey(customer);
   const accountAvatarImage = document.getElementById("account-avatar-image");
   const accountAvatarFallback = document.getElementById("account-avatar-fallback");
@@ -314,6 +382,8 @@ function setCustomer(customer) {
   const accountLabel = document.getElementById("account-label");
   const accountButton = document.getElementById("account-button");
   const accountMenu = document.getElementById("account-menu");
+  const manageAccountLink = document.getElementById("manage-account-link");
+  if (manageAccountLink) manageAccountLink.hidden = !customer;
   if (customer) {
     accountLabel.textContent = customer.full_name.split(/\s+/)[0];
     accountButton.setAttribute("aria-label", `Account: ${customer.full_name}`);
@@ -341,6 +411,9 @@ function setCustomer(customer) {
     document.getElementById("checkout-account-note").textContent =
       "Sign in to continue checkout.";
   }
+  if (categoryList) renderCategories();
+  if (productGrid) renderProducts();
+  updateCustomerAccountPage(customer);
   updateAssistantPersonalizationControl();
   loadAssistantHistory(customer);
   renderCart();
@@ -408,6 +481,8 @@ function closeAuth() {
   modal.setAttribute("aria-hidden", "true");
   pendingAddProductId = null;
   pendingAddQuantity = 1;
+  pendingFavoriteProductId = null;
+  pendingFavoritesView = false;
   setOverlayState();
 }
 
@@ -437,13 +512,23 @@ function setAuthTab(tab) {
 function afterAuthentication(customer, message) {
   const productId = pendingAddProductId;
   const quantity = pendingAddQuantity;
+  const favoriteId = pendingFavoriteProductId;
+  const showFavorites = pendingFavoritesView;
   pendingAddProductId = null;
   pendingAddQuantity = 1;
+  pendingFavoriteProductId = null;
+  pendingFavoritesView = false;
   setCustomer(customer);
   closeAuth();
   showToast(message);
   void refreshSmartBundle();
   if (productId) addProductToCart(productId, quantity);
+  if (favoriteId) toggleFavorite(favoriteId);
+  if (showFavorites) {
+    activeCategory = FAVORITES_FILTER;
+    renderCategories();
+    renderProducts();
+  }
 }
 
 function addProductToCart(id, quantity = 1) {
@@ -545,10 +630,16 @@ async function configureGoogleSignIn(clientId) {
         }
       }
     });
-    window.google.accounts.id.renderButton(
-      document.getElementById("google-signin-button"),
-      { theme: "outline", size: "large", shape: "rectangular", text: "continue_with", width: Math.max(120, Math.min(380, area.clientWidth || 320)) }
-    );
+    const buttonContainer = document.getElementById("google-signin-button");
+    const buttonWidth = Math.max(120, Math.min(380, buttonContainer.clientWidth || 320));
+    window.google.accounts.id.renderButton(buttonContainer, {
+      theme: "outline",
+      size: "large",
+      shape: "pill",
+      text: "continue_with",
+      locale: "en",
+      width: buttonWidth
+    });
   } catch (error) {
     errorElement.textContent = error.message;
   }
@@ -771,10 +862,13 @@ function renderProducts() {
               <img class="product-image" src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" loading="lazy">
               <span class="product-image-fallback" aria-hidden="true">${iconMarkup("coffee")}</span>
               ${product.badge ? `<span class="product-tag">${escapeHtml(displayBadge(product.badge))}</span>` : ""}
-              <button class="product-favorite${favoriteProductIds.has(product.id) ? " is-favorite" : ""}"
+              <button class="product-favorite${currentCustomer && favoriteProductIds.has(product.id) ? " is-favorite" : ""}"
                 type="button" data-favorite="${escapeHtml(product.id)}"
-                aria-pressed="${String(favoriteProductIds.has(product.id))}"
-                aria-label="${favoriteProductIds.has(product.id) ? "Remove" : "Add"} ${escapeHtml(product.name)} ${favoriteProductIds.has(product.id) ? "from" : "to"} favorites">
+                aria-pressed="${String(Boolean(currentCustomer && favoriteProductIds.has(product.id)))}"
+                aria-label="${currentCustomer
+                  ? `${favoriteProductIds.has(product.id) ? "Remove" : "Add"} ${escapeHtml(product.name)} ${favoriteProductIds.has(product.id) ? "from" : "to"} favorites`
+                  : `Sign in to add ${escapeHtml(product.name)} to favorites`}"
+                title="${currentCustomer ? "Toggle favorite" : "Sign in to add favorites"}">
                 ${iconMarkup("heart")}
               </button>
               <span class="product-image-caption">${escapeHtml(displayCategory(category.name))}</span>
@@ -909,8 +1003,11 @@ function renderCart() {
   document.getElementById("cart-items").innerHTML = items.map((product) => `
     <article class="cart-line">
       <span class="cart-line-image"><img class="cart-product-image" src="${escapeHtml(product.image)}" alt=""><span class="product-image-fallback" aria-hidden="true">${iconMarkup("coffee")}</span></span>
-      <div>
-        <h3>${escapeHtml(product.name)}</h3>
+      <div class="cart-line-info">
+        <div class="cart-line-heading">
+          <h3>${escapeHtml(product.name)}</h3>
+          <button class="cart-line-remove" type="button" data-remove-item="${escapeHtml(product.id)}" aria-label="Remove ${escapeHtml(product.name)} from cart" title="Remove from cart">${iconMarkup("trash")}</button>
+        </div>
         <p>${formatRupiah(product.price)}</p>
         ${productSupportsDrinkOptions(product) ? `
           <div class="cart-drink-options">
@@ -1153,6 +1250,11 @@ categoryList?.addEventListener("click", (event) => {
   renderProducts();
 });
 document.getElementById("header-favorites")?.addEventListener("click", () => {
+  if (!currentCustomer) {
+    pendingFavoritesView = true;
+    openAuth();
+    return;
+  }
   activeCategory = activeCategory === FAVORITES_FILTER ? "All" : FAVORITES_FILTER;
   renderCategories();
   renderProducts();
@@ -1266,6 +1368,17 @@ productGrid?.addEventListener("click", (event) => {
 });
 
 document.getElementById("cart-items").addEventListener("click", (event) => {
+  const removeButton = event.target.closest("[data-remove-item]");
+  if (removeButton) {
+    const id = removeButton.dataset.removeItem;
+    if (!cart[id]) return;
+    delete cart[id];
+    saveCart();
+    if (activeSmartBundle && !smartBundleCartIsValid()) clearAppliedSmartBundle();
+    renderCart();
+    showToast("Item removed from cart. Stock is unchanged until an order is placed.");
+    return;
+  }
   const button = event.target.closest("[data-quantity]");
   if (!button) return;
   const id = button.dataset.quantity;
@@ -1478,6 +1591,205 @@ document.getElementById("account-button").addEventListener("click", () => {
   }
   const menu = document.getElementById("account-menu");
   menu.hidden = !menu.hidden;
+});
+document.getElementById("account-sign-in")?.addEventListener("click", openAuth);
+function drawCustomerPhotoCrop() {
+  const canvas = document.getElementById("customer-photo-crop");
+  if (!canvas || !profilePhotoImage) return;
+  const size = canvas.width;
+  const scale = Math.max(size / profilePhotoImage.naturalWidth, size / profilePhotoImage.naturalHeight) * profilePhotoZoom;
+  const width = profilePhotoImage.naturalWidth * scale;
+  const height = profilePhotoImage.naturalHeight * scale;
+  const maxOffsetX = Math.max(0, (width - size) / 2);
+  const maxOffsetY = Math.max(0, (height - size) / 2);
+  profilePhotoOffset.x = Math.min(maxOffsetX, Math.max(-maxOffsetX, profilePhotoOffset.x));
+  profilePhotoOffset.y = Math.min(maxOffsetY, Math.max(-maxOffsetY, profilePhotoOffset.y));
+  const x = (size - width) / 2 + profilePhotoOffset.x;
+  const y = (size - height) / 2 + profilePhotoOffset.y;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Photo adjustment is unavailable in this browser.");
+  context.clearRect(0, 0, size, size);
+  context.fillStyle = "#f0e5d8";
+  context.fillRect(0, 0, size, size);
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(profilePhotoImage, x, y, width, height);
+}
+
+function clearCustomerPhotoCrop() {
+  if (profilePhotoObjectUrl) URL.revokeObjectURL(profilePhotoObjectUrl);
+  profilePhotoObjectUrl = "";
+  profilePhotoImage = null;
+  profilePhotoOffset = { x: 0, y: 0 };
+  profilePhotoZoom = 1;
+  document.getElementById("customer-photo-editor").hidden = true;
+  document.getElementById("customer-photo-zoom").value = "1";
+}
+
+const customerPhotoFile = document.getElementById("customer-photo-file");
+document.getElementById("customer-photo-select")?.addEventListener("click", () => customerPhotoFile.click());
+customerPhotoFile?.addEventListener("change", (event) => {
+  const file = event.currentTarget.files?.[0];
+  event.currentTarget.value = "";
+  if (!file) return;
+  const feedback = document.getElementById("customer-photo-feedback");
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    feedback.textContent = "Choose a JPG, PNG, or WebP photo up to 5 MB.";
+    return;
+  }
+  clearCustomerPhotoCrop();
+  feedback.textContent = "";
+  const objectUrl = URL.createObjectURL(file);
+  profilePhotoObjectUrl = objectUrl;
+  const image = new Image();
+  image.onload = () => {
+    if (profilePhotoObjectUrl !== objectUrl) return;
+    if (image.naturalWidth > 12000 || image.naturalHeight > 12000 ||
+        image.naturalWidth * image.naturalHeight > 40000000) {
+      feedback.textContent = "This photo is too large to adjust. Choose a smaller image.";
+      clearCustomerPhotoCrop();
+      return;
+    }
+    profilePhotoImage = image;
+    profilePhotoZoom = 1;
+    profilePhotoOffset = { x: 0, y: 0 };
+    try {
+      drawCustomerPhotoCrop();
+      document.getElementById("customer-photo-editor").hidden = false;
+      document.getElementById("customer-photo-crop").focus();
+    } catch (error) {
+      feedback.textContent = error.message;
+      clearCustomerPhotoCrop();
+    }
+  };
+  image.onerror = () => {
+    if (profilePhotoObjectUrl !== objectUrl) return;
+    feedback.textContent = "This image could not be opened. Try another photo.";
+    clearCustomerPhotoCrop();
+  };
+  image.src = objectUrl;
+});
+
+document.getElementById("customer-photo-zoom")?.addEventListener("input", (event) => {
+  profilePhotoZoom = Number(event.currentTarget.value);
+  drawCustomerPhotoCrop();
+});
+const customerPhotoCrop = document.getElementById("customer-photo-crop");
+customerPhotoCrop?.addEventListener("pointerdown", (event) => {
+  if (!profilePhotoImage || !event.isPrimary) return;
+  profilePhotoPointer = {
+    id: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    offsetX: profilePhotoOffset.x,
+    offsetY: profilePhotoOffset.y
+  };
+  customerPhotoCrop.setPointerCapture(event.pointerId);
+});
+customerPhotoCrop?.addEventListener("pointermove", (event) => {
+  if (!profilePhotoPointer || profilePhotoPointer.id !== event.pointerId) return;
+  const bounds = customerPhotoCrop.getBoundingClientRect();
+  profilePhotoOffset.x = profilePhotoPointer.offsetX +
+    (event.clientX - profilePhotoPointer.startX) * customerPhotoCrop.width / bounds.width;
+  profilePhotoOffset.y = profilePhotoPointer.offsetY +
+    (event.clientY - profilePhotoPointer.startY) * customerPhotoCrop.height / bounds.height;
+  drawCustomerPhotoCrop();
+});
+customerPhotoCrop?.addEventListener("pointerup", () => { profilePhotoPointer = null; });
+customerPhotoCrop?.addEventListener("pointercancel", () => { profilePhotoPointer = null; });
+customerPhotoCrop?.addEventListener("keydown", (event) => {
+  const nudge = event.shiftKey ? 30 : 10;
+  const directions = {
+    ArrowLeft: [-nudge, 0],
+    ArrowRight: [nudge, 0],
+    ArrowUp: [0, -nudge],
+    ArrowDown: [0, nudge]
+  };
+  const direction = directions[event.key];
+  if (!direction || !profilePhotoImage) return;
+  event.preventDefault();
+  profilePhotoOffset.x += direction[0];
+  profilePhotoOffset.y += direction[1];
+  drawCustomerPhotoCrop();
+});
+document.getElementById("customer-photo-cancel")?.addEventListener("click", clearCustomerPhotoCrop);
+document.getElementById("customer-photo-save")?.addEventListener("click", async (event) => {
+  if (!profilePhotoImage || !currentCustomer) return;
+  const button = event.currentTarget;
+  const feedback = document.getElementById("customer-photo-feedback");
+  const output = document.createElement("canvas");
+  output.width = 512;
+  output.height = 512;
+  const context = output.getContext("2d");
+  if (!context) {
+    feedback.textContent = "Photo adjustment is unavailable in this browser.";
+    return;
+  }
+  const previewSize = customerPhotoCrop.width;
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(
+    customerPhotoCrop,
+    0, 0, previewSize, previewSize,
+    0, 0, output.width, output.height
+  );
+  button.disabled = true;
+  button.textContent = "Saving…";
+  feedback.textContent = "";
+  try {
+    const blob = await new Promise((resolve, reject) => {
+      output.toBlob((result) => result ? resolve(result) : reject(new Error("The adjusted photo could not be prepared.")), "image/jpeg", 0.9);
+    });
+    const formData = new FormData();
+    formData.append("photo", blob, "profile.jpg");
+    const response = await fetch("api.php?action=customer_profile_photo", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-CSRF-Token": csrfToken },
+      body: formData
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "The profile photo could not be saved.");
+    setCustomer(result.customer);
+    feedback.textContent = result.message;
+    clearCustomerPhotoCrop();
+    showToast(result.message);
+  } catch (error) {
+    feedback.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Use photo";
+  }
+});
+document.getElementById("customer-account-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const feedback = document.getElementById("customer-account-feedback");
+  const button = document.getElementById("customer-account-save");
+  if (!currentCustomer) {
+    feedback.textContent = "Sign in to update your account.";
+    return;
+  }
+  if (!apiAvailable) {
+    feedback.textContent = "Your account cannot be updated while the store is offline.";
+    return;
+  }
+  if (!form.reportValidity()) return;
+
+  button.disabled = true;
+  feedback.textContent = "Saving your details…";
+  try {
+    const result = await apiRequest("customer_profile_update", {
+      name: form.elements.name.value,
+      address: form.elements.address.value
+    });
+    setCustomer(result.customer);
+    feedback.textContent = result.message;
+  } catch (error) {
+    feedback.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 });
 document.getElementById("logout-button").addEventListener("click", async () => {
   try {
@@ -1735,23 +2047,39 @@ assistantHistoryToggle.addEventListener("click", () => {
   assistantHistoryToggle.setAttribute("aria-expanded", String(!showingHistory));
   if (!showingHistory) renderAssistantHistoryList();
 });
-assistantPersonalizationToggle.addEventListener("change", async (event) => {
-  const toggle = event.currentTarget;
+async function saveCustomerPersonalization(event) {
+  const changedToggle = event.currentTarget;
+  if (!currentCustomer) {
+    updateAssistantPersonalizationControl();
+    return;
+  }
   const previous = Boolean(currentCustomer?.ai_personalization_enabled);
-  const enabled = toggle.checked;
-  toggle.disabled = true;
+  const customerId = currentCustomer.id;
+  const enabled = changedToggle.checked;
+  [assistantPersonalizationToggle, document.getElementById("account-personalization-toggle")]
+    .filter(Boolean)
+    .forEach((toggle) => {
+      toggle.checked = enabled;
+      toggle.disabled = true;
+    });
   try {
     const result = await apiRequest("customer_ai_personalization", { enabled });
-    currentCustomer.ai_personalization_enabled = result.ai_personalization_enabled;
+    if (currentCustomer?.id === customerId) {
+      currentCustomer.ai_personalization_enabled = result.ai_personalization_enabled;
+    }
     if (!enabled) localStorage.removeItem(menuActivityStorageKey);
     showToast(result.message);
   } catch (error) {
-    currentCustomer.ai_personalization_enabled = previous;
+    if (currentCustomer?.id === customerId) {
+      currentCustomer.ai_personalization_enabled = previous;
+    }
     showToast(error.message);
   } finally {
     updateAssistantPersonalizationControl();
   }
-});
+}
+assistantPersonalizationToggle.addEventListener("change", saveCustomerPersonalization);
+document.getElementById("account-personalization-toggle")?.addEventListener("change", saveCustomerPersonalization);
 document.querySelector(".assistant-suggestions").addEventListener("click", (event) => {
   const suggestion = event.target.closest("[data-prompt]");
   if (!suggestion || assistantBusy) return;
@@ -1806,7 +2134,7 @@ function appendAssistantMessage(text, kind, productIds = []) {
   label.textContent = isUser ? "You" : "Kenangan";
   const message = document.createElement("div");
   message.className = `assistant-message ${kind}`;
-  message.textContent = text;
+  message.textContent = isUser ? text : cleanAssistantText(text);
   if (kind.includes("assistant-loading")) message.setAttribute("role", "status");
   if (!isUser && productIds.length > 0) appendAssistantRecommendations(message, productIds);
   content.append(label, message);
@@ -1815,6 +2143,10 @@ function appendAssistantMessage(text, kind, productIds = []) {
   messages.append(row);
   messages.scrollTop = messages.scrollHeight;
   return message;
+}
+
+function cleanAssistantText(text) {
+  return text.replace(/\*\*/g, "");
 }
 
 function assistantStorageKey(customer) {
@@ -1833,7 +2165,7 @@ function normalizeAssistantThread(thread) {
     .slice(-40)
     .map((message) => ({
       role: message.role,
-      content: message.content,
+      content: message.role === "assistant" ? cleanAssistantText(message.content) : message.content,
       createdAt: typeof message.createdAt === "string" ? message.createdAt : new Date(0).toISOString(),
       recommendations: Array.isArray(message.recommendations)
         ? message.recommendations.filter((id) => typeof id === "string").slice(0, 10)
@@ -2087,9 +2419,10 @@ document.getElementById("assistant-form").addEventListener("submit", async (even
         !Array.isArray(result.recommendations)) {
       throw new Error("Your message could not be displayed. Please try again.");
     }
-    loading.textContent = result.reply;
+    const assistantReply = cleanAssistantText(result.reply);
+    loading.textContent = assistantReply;
     const recommendedIds = [];
-    speakAssistantReply(result.reply);
+    speakAssistantReply(assistantReply);
     result.recommendations.forEach((product) => {
       const item = products.find((candidate) => candidate.id === product.id);
       if (!item) return;
@@ -2100,10 +2433,10 @@ document.getElementById("assistant-form").addEventListener("submit", async (even
         assistantHistoryStorageKey === requestStorageKey) {
       assistantConversation.push(
         { role: "user", content: message },
-        { role: "assistant", content: result.reply.slice(0, 500) }
+        { role: "assistant", content: assistantReply.slice(0, 500) }
       );
       assistantConversation = assistantConversation.slice(-8);
-      saveAssistantHistoryMessage("assistant", result.reply, recommendedIds);
+      saveAssistantHistoryMessage("assistant", assistantReply, recommendedIds);
     }
   } catch (error) {
     loading.textContent = error.message;

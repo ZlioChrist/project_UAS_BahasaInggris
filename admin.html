@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/admin.css?v=20261201-checkout-note-v1">
+  <link rel="stylesheet" href="assets/css/admin.css?v=20261201-outlet-admin-v3">
 </head>
 <body>
   <div class="admin-layout">
@@ -140,8 +140,8 @@
           <div class="section-heading">
             <div><span class="eyebrow">TRANSACTION HISTORY</span><h2 id="orders-title">Recent orders</h2><p>Transaction history is retained for store records.</p></div>
           </div>
-          <div class="table-wrap">
-            <table>
+          <div class="table-wrap orders-table-wrap">
+            <table class="orders-table">
               <thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Payment</th><th>Total</th><th>Order status</th><th>Actions</th></tr></thead>
               <tbody id="orders-body"><tr><td colspan="7" class="empty-row">Loading orders...</td></tr></tbody>
             </table>
@@ -159,8 +159,8 @@
             <div><span class="eyebrow">CATALOG MANAGEMENT</span><h2 id="products-title">Store menu</h2><p>Edit item details; inventory quantities are managed on the Inventory page.</p></div>
             <span class="section-count" id="product-count">0 items</span>
           </div>
-          <div class="table-wrap">
-            <table>
+          <div class="table-wrap products-table-wrap">
+            <table class="products-table">
               <thead><tr><th>Menu item</th><th>Category</th><th>Price (IDR)</th><th>Availability</th><th>Actions</th></tr></thead>
               <tbody id="products-body"><tr><td colspan="5" class="empty-row">Loading catalog...</td></tr></tbody>
             </table>
@@ -205,11 +205,11 @@
         <section class="panel-section">
           <div class="section-heading"><div><span class="eyebrow">NEW OUTLET</span><h2>Register an outlet</h2><p>Use accurate coordinates for physical locations. Online outlets do not require coordinates.</p></div></div>
           <form id="outlet-create-form" class="outlet-form">
-            <label>Outlet name<input name="name" required maxlength="120" placeholder="Example: Kopi Kenangan Online Outlet"></label>
-            <label>Address / description<input name="address" required maxlength="500" placeholder="Example: Online operations - physical outlet address not set"></label>
-            <label>Latitude (optional)<input name="latitude" type="number" min="-90" max="90" step="any" placeholder="Leave blank for online outlets"></label>
-            <label>Longitude (optional)<input name="longitude" type="number" min="-180" max="180" step="any" placeholder="Leave blank for online outlets"></label>
+            <label>Outlet name<input name="name" required maxlength="120" placeholder="e.g. Kopi Kenangan Central"></label>
+            <label>Address / description<input name="address" required maxlength="500" placeholder="Street address or online operations"></label>
             <label>Outlet phone<input name="phone" type="tel" maxlength="20"></label>
+            <label>Latitude (optional)<input name="latitude" type="number" min="-90" max="90" step="any" placeholder="Optional for online outlets"></label>
+            <label>Longitude (optional)<input name="longitude" type="number" min="-180" max="180" step="any" placeholder="Optional for online outlets"></label>
             <button class="button button-dark" type="submit">Add outlet</button>
           </form>
         </section>
@@ -264,6 +264,6 @@
       <div class="dialog-actions"><button class="button button-light" id="cancel-product-dialog" type="button">Cancel</button><button class="button button-dark" type="submit">Save menu item</button></div>
     </form>
   </dialog>
-  <script src="assets/js/admin.js?v=20261201-checkout-note-v1"></script>
+  <script src="assets/js/admin.js?v=20261201-outlet-admin-v3"></script>
 </body>
 </html>

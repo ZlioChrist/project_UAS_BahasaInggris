@@ -6,6 +6,7 @@ $pageTitles = [
     'story' => 'Our Story — Kopi Kenangan',
     'promo' => 'Offers — Kopi Kenangan',
     'tracking' => 'Track Your Order — Kopi Kenangan',
+    'account' => 'My Account — Kopi Kenangan',
 ];
 $pageDescriptions = [
     'home' => 'Find your favorite coffee and make new memories with Kopi Kenangan. Order your favorite drinks with ease.',
@@ -13,6 +14,7 @@ $pageDescriptions = [
     'story' => 'Discover the story and spirit behind every cup of Kopi Kenangan.',
     'promo' => 'Explore Kopi Kenangan offers and make a new memory over coffee.',
     'tracking' => 'Track your Kopi Kenangan order using your order number and checkout phone number.',
+    'account' => 'Manage your Kopi Kenangan profile, delivery details, and account preferences.',
 ];
 ?>
 <!DOCTYPE html>
@@ -27,7 +29,7 @@ $pageDescriptions = [
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/style.css?v=20261130-category-toolbar-v1">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261201-customer-photo-adjust-v1">
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -77,6 +79,7 @@ $pageDescriptions = [
         <div class="account-menu" id="account-menu" hidden>
           <span id="account-email-label">Customer account</span>
           <strong class="account-loyalty" id="account-loyalty">Basic · 0 points</strong>
+          <a id="manage-account-link" href="account.php"<?= $storePage === 'account' ? ' aria-current="page"' : '' ?> hidden>Manage account</a>
           <button id="enable-order-notifications" type="button">Enable order notifications</button>
           <button id="logout-button" type="button">Sign out</button>
         </div>
@@ -99,6 +102,82 @@ $pageDescriptions = [
   </header>
 
   <main>
+    <?php if ($storePage === 'account'): ?>
+    <section class="customer-account-page section-wrap" aria-labelledby="account-page-title">
+      <header class="customer-account-heading">
+        <span class="eyebrow"><span class="eyebrow-line"></span> YOUR KOPI KENANGAN ACCOUNT</span>
+        <h1 id="account-page-title">Your account,<br><em>your way.</em></h1>
+        <p>Keep your details up to date and choose how we make your coffee moments more personal.</p>
+      </header>
+      <section class="customer-account-signed-out" id="customer-account-signed-out" hidden>
+        <span class="account-empty-icon" aria-hidden="true"><svg class="icon"><use href="#icon-user"></use></svg></span>
+        <h2>Sign in to manage your account</h2>
+        <p>Your profile, loyalty points, and preferences will be waiting here.</p>
+        <button class="button button-dark" id="account-sign-in" type="button">Sign in or create an account</button>
+      </section>
+      <div class="customer-account-layout" id="customer-account-management" hidden>
+        <aside class="customer-account-summary">
+          <div class="customer-account-avatar" id="customer-account-avatar">
+            <img id="customer-account-avatar-image" alt="" referrerpolicy="no-referrer" hidden>
+            <span id="customer-account-avatar-initials" aria-hidden="true"></span>
+          </div>
+          <button class="customer-photo-select" id="customer-photo-select" type="button">Edit profile photo</button>
+          <input id="customer-photo-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+          <div class="customer-photo-editor" id="customer-photo-editor" hidden>
+            <p>Drag the photo to reposition it, or use the slider to zoom.</p>
+            <canvas id="customer-photo-crop" width="320" height="320" tabindex="0" role="img" aria-label="Photo crop area. Drag to reposition, or use the arrow keys."></canvas>
+            <label for="customer-photo-zoom">Zoom<input id="customer-photo-zoom" type="range" min="1" max="3" step="0.05" value="1"></label>
+            <div class="customer-photo-editor-actions">
+              <button class="button button-light" id="customer-photo-cancel" type="button">Cancel</button>
+              <button class="button button-dark" id="customer-photo-save" type="button">Use photo</button>
+            </div>
+          </div>
+          <p class="customer-photo-feedback" id="customer-photo-feedback" role="status" aria-live="polite"></p>
+          <span class="customer-account-summary-label">YOUR MEMBERSHIP</span>
+          <h2 id="customer-account-name">Your account</h2>
+          <p id="customer-account-email"></p>
+          <div class="customer-account-points">
+            <span id="customer-account-tier">Basic member</span>
+            <strong><span id="customer-account-points">0</span><small> points</small></strong>
+          </div>
+          <a class="customer-account-track-link" href="tracking.php">Track an order <svg class="icon" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></a>
+        </aside>
+        <div class="customer-account-content">
+          <form class="customer-account-card" id="customer-account-form">
+            <div class="customer-account-card-heading">
+              <span class="eyebrow">PERSONAL DETAILS</span>
+              <h2>Profile & delivery</h2>
+              <p>Save your name and preferred delivery address for future orders.</p>
+            </div>
+            <div class="customer-account-fields">
+              <label>Full name<input id="customer-account-name-input" name="name" autocomplete="name" required maxlength="120"></label>
+              <label>Email address<input id="customer-account-email-input" type="email" readonly aria-describedby="customer-account-email-note"></label>
+              <label>Phone number<input id="customer-account-phone-input" type="tel" readonly aria-describedby="customer-account-phone-note"></label>
+              <label class="customer-account-address">Default delivery address<textarea id="customer-account-address-input" name="address" autocomplete="street-address" rows="3" maxlength="500" placeholder="Add your preferred delivery address"></textarea></label>
+            </div>
+            <p class="customer-account-field-note" id="customer-account-email-note">Email changes require identity verification. Contact the store team for help.</p>
+            <p class="customer-account-field-note" id="customer-account-phone-note">Phone changes require verification to keep your account secure.</p>
+            <div class="customer-account-form-footer">
+              <p id="customer-account-feedback" role="status" aria-live="polite"></p>
+              <button class="button button-dark" type="submit" id="customer-account-save">Save changes</button>
+            </div>
+          </form>
+          <section class="customer-account-card customer-account-preferences" aria-labelledby="customer-account-preferences-title">
+            <div class="customer-account-card-heading">
+              <span class="eyebrow">YOUR PREFERENCES</span>
+              <h2 id="customer-account-preferences-title">Personalized suggestions</h2>
+              <p>Choose whether recent orders and menu choices can help tailor suggestions.</p>
+            </div>
+            <label class="customer-account-toggle" for="account-personalization-toggle">
+              <span><strong>Use my order and menu activity</strong><small>You can change this anytime. Turning it off also clears saved menu activity on this device.</small></span>
+              <input id="account-personalization-toggle" type="checkbox" disabled>
+            </label>
+          </section>
+        </div>
+      </div>
+    </section>
+    <?php endif; ?>
+
     <?php if ($storePage === 'home'): ?>
     <section class="hero" id="home" aria-label="Kopi Kenangan featured menu">
       <div class="hero-shell">
@@ -505,6 +584,6 @@ $pageDescriptions = [
     </section>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="assets/js/app.js?v=20261130-chat-empathy-v1"></script>
+  <script src="assets/js/app.js?v=20261201-assistant-plain-text-v1"></script>
 </body>
 </html>

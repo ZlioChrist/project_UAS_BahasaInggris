@@ -136,13 +136,13 @@ function renderOrders(orders) {
       dateStyle: "medium", timeStyle: "short"
     });
     return `<tr data-order-no="${escapeHtml(order.order_no)}">
-      <td><strong>${escapeHtml(order.order_no)}</strong><small>${escapeHtml(date)}</small></td>
-      <td>${escapeHtml(order.customer_name)}<small>${escapeHtml(order.customer_email)}</small><small>${escapeHtml(order.customer_phone)}</small><small>Outlet · ${escapeHtml(order.outlet_name || "Not specified")}</small><small>${escapeHtml(deliveryMethods[order.delivery_method] || order.delivery_method)} · ${escapeHtml(order.delivery_address)}</small></td>
-      <td>${items || "—"}${customerNote}</td>
-      <td>${escapeHtml(paymentMethods[order.payment_method] || order.payment_method)}<small>${escapeHtml(paymentStatuses[order.payment_status] || order.payment_status)}</small></td>
-      <td><strong>${formatRupiah(order.total)}</strong></td>
-      <td><label class="sr-only" for="status-${Number(order.id)}">Order status ${escapeHtml(order.order_no)}</label><select id="status-${Number(order.id)}" name="status">${options}</select></td>
-      <td><button class="button button-small button-dark" type="button" data-save-order>Save</button></td>
+      <td data-label="Order"><strong>${escapeHtml(order.order_no)}</strong><small>${escapeHtml(date)}</small></td>
+      <td data-label="Customer">${escapeHtml(order.customer_name)}<small>${escapeHtml(order.customer_email)}</small><small>${escapeHtml(order.customer_phone)}</small><small>Outlet · ${escapeHtml(order.outlet_name || "Not specified")}</small><small>${escapeHtml(deliveryMethods[order.delivery_method] || order.delivery_method)} · ${escapeHtml(order.delivery_address)}</small></td>
+      <td data-label="Items">${items || "—"}${customerNote}</td>
+      <td data-label="Payment">${escapeHtml(paymentMethods[order.payment_method] || order.payment_method)}<small>${escapeHtml(paymentStatuses[order.payment_status] || order.payment_status)}</small></td>
+      <td data-label="Total"><strong>${formatRupiah(order.total)}</strong></td>
+      <td data-label="Order status"><label class="sr-only" for="status-${Number(order.id)}">Order status ${escapeHtml(order.order_no)}</label><select id="status-${Number(order.id)}" name="status">${options}</select></td>
+      <td data-label="Actions"><button class="button button-small button-dark" type="button" data-save-order>Save</button></td>
     </tr>`;
   }).join("");
 
@@ -159,11 +159,11 @@ function renderProducts(products) {
     return;
   }
   body.innerHTML = products.map((product) => `<tr data-product-id="${escapeHtml(product.id)}">
-    <td><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.id)}</small></td>
-    <td>${escapeHtml(product.category)}</td>
-    <td><strong>${formatRupiah(product.price)}</strong></td>
-    <td><span class="availability ${Number(product.is_active) === 1 && Number(product.stock) > 0 ? "is-available" : "is-unavailable"}">${Number(product.is_active) === 1 && Number(product.stock) > 0 ? "Available" : "Unavailable"}</span></td>
-    <td class="action-cell"><button class="button button-small button-light" type="button" data-edit-product>Edit</button>
+    <td data-label="Menu item"><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.id)}</small></td>
+    <td data-label="Category">${escapeHtml(product.category)}</td>
+    <td data-label="Price"><strong>${formatRupiah(product.price)}</strong></td>
+    <td data-label="Availability"><span class="availability ${Number(product.is_active) === 1 && Number(product.stock) > 0 ? "is-available" : "is-unavailable"}">${Number(product.is_active) === 1 && Number(product.stock) > 0 ? "Available" : "Unavailable"}</span></td>
+    <td class="action-cell" data-label="Actions"><button class="button button-small button-light" type="button" data-edit-product>Edit</button>
       <button class="button button-small button-danger" type="button" data-delete-product>Delete</button></td>
   </tr>`).join("");
   body.querySelectorAll("[data-edit-product]").forEach((button) => {
@@ -241,7 +241,7 @@ function renderOutlets(outlets) {
   body.innerHTML = outlets.map((outlet) => `<tr data-outlet-id="${Number(outlet.id)}">
     <td data-label="Name & address"><div class="outlet-row-fields"><input name="name" aria-label="Outlet name" required maxlength="120" value="${escapeHtml(outlet.name)}"><input name="address" aria-label="Outlet address" required maxlength="500" value="${escapeHtml(outlet.address)}"></div></td>
     <td data-label="Coordinates"><div class="outlet-coordinate-fields"><input name="latitude" aria-label="Latitude" type="number" min="-90" max="90" step="any" placeholder="Latitude" value="${outlet.latitude === null ? "" : Number(outlet.latitude)}"><input name="longitude" aria-label="Longitude" type="number" min="-180" max="180" step="any" placeholder="Longitude" value="${outlet.longitude === null ? "" : Number(outlet.longitude)}"></div>${outlet.latitude === null || outlet.longitude === null ? "<small>No physical coordinates</small>" : ""}</td>
-    <td data-label="Phone"><input name="phone" aria-label="Outlet phone" maxlength="20" value="${escapeHtml(outlet.phone || "")}"></td>
+    <td data-label="Phone"><input name="phone" type="tel" inputmode="tel" aria-label="Outlet phone" maxlength="20" value="${escapeHtml(outlet.phone || "")}"></td>
     <td data-label="Status"><select class="outlet-status-select" name="is_active" aria-label="Outlet status"><option value="1"${Number(outlet.is_active) === 1 ? " selected" : ""}>Active</option><option value="0"${Number(outlet.is_active) !== 1 ? " selected" : ""}>Inactive</option></select></td>
     <td data-label="Actions" class="action-cell"><button class="button button-small button-dark" type="button" data-update-outlet>Save</button><button class="button button-small button-danger" type="button" data-delete-outlet>Delete</button></td>
   </tr>`).join("");
